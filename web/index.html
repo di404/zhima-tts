@@ -2,1652 +2,1155 @@
 <html lang="zh-CN">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>芝麻 TTS — 248 B 至 2 KB 中文语音合成</title>
-<meta name="description" content="在浏览器内离线运行的超极小中文神经网络语音合成引擎，声学模型 248 字节至 2 KB，独立中文 G2P 6.7 KB。">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 3C25 10 30 16.5 30 22.8 30 29.3 24.7 33 18 33S6 29.3 6 22.8C6 16.5 11 10 18 3Z' fill='%23C55D26'/%3E%3Cpath d='M11.5 23h2.2l1.8-4.5 2.5 9 2.5-6.5 1.8 2h2.2' fill='none' stroke='%23FBF9F4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>芝麻 TTS：248 字节起的中文语音合成</title>
+<meta name="description" content="在浏览器里离线运行的超小中文语音合成。语音模型最小 248 字节，最大 2,044 字节，可以直接输入文字试听。">
+<meta name="theme-color" content="#F5B324">
+<link rel="icon" type="image/svg+xml" href="./logo.svg">
 <style>
   :root {
-    --bg: #F5F1E8;
-    --bg-glow: #FBF9F4;
-    --surface: #FFFFFF;
-    --well: #EFEAE0;
-    --scope-bg: #1B1815;
-    --scope-line: rgba(245, 241, 232, 0.10);
-    --ink: #1B1815;
-    --ink-2: #645D53;
-    --ink-3: #8F877B;
-    --accent: #C55D26;
-    --accent-hover: #AD4D1B;
-    --accent-soft: rgba(197, 93, 38, 0.10);
-    --scope-accent: #E89242;
-    --ok: #1D7A56;
-    --err: #C43B3B;
-    --border: rgba(27, 24, 21, 0.10);
-    --border-strong: rgba(27, 24, 21, 0.18);
-    --shadow-card: 0 1px 2px rgba(27, 24, 21, 0.04), 0 12px 32px rgba(27, 24, 21, 0.05);
-    --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-    --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
-    --tone-1: #E9C46A;
-    --tone-2: #76C7B7;
-    --tone-3: #E89242;
-    --tone-4: #E07A68;
-    --tone-5: #A7A095;
+    color-scheme: light;
+    --gold: #F5B324;
+    --gold-hover: #E9A50F;
+    --gold-soft: #FFF5DA;
+    --orange: #E9820C;
+    --ink: #201D1A;
+    --muted: #6A6661;
+    --line: #DEDCD8;
+    --line-strong: #8F8B85;
+    --soft: #F5F5F3;
+    --num: "DIN Alternate", Bahnschrift, "Roboto Condensed", "Helvetica Neue", Arial, "PingFang SC", "Microsoft YaHei", sans-serif;
+    --sans: "PingFang SC", "HarmonyOS Sans SC", "Noto Sans CJK SC", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
   }
 
-  * { box-sizing: border-box; }
+  * { box-sizing: border-box; min-width: 0; }
 
-  html, body {
+  body {
     margin: 0;
-    padding: 0;
-    min-height: 100vh;
-    background:
-      radial-gradient(960px 420px at 50% -60px, var(--bg-glow) 0%, rgba(251, 249, 244, 0) 70%),
-      var(--bg);
+    background: #FFFFFF;
     color: var(--ink);
-    font-family: var(--sans);
+    font: 16px/1.6 var(--sans);
     -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
+    overflow-x: clip;
   }
 
-  button, textarea {
-    font-family: inherit;
-    color: inherit;
-  }
+  .wrap, main, footer { width: min(100% - 40px, 1000px); margin-inline: auto; }
 
-  button:focus-visible,
-  a:focus-visible,
-  textarea:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
+  button, textarea { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  h1, h2, p { margin: 0; }
+  h2 { font-size: 26px; line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  a { color: inherit; text-underline-offset: 4px; text-decoration-color: var(--line-strong); }
+  a:hover { text-decoration-color: currentColor; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  .num { font-family: var(--num); font-variant-numeric: tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+  input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  fieldset { border: 0; margin: 0; padding: 0; }
 
-  .page {
-    max-width: 880px;
-    margin: 0 auto;
-    padding: 28px 20px 56px;
-  }
+  html { scroll-behavior: smooth; scroll-padding-top: 92px; }
 
-  /* Header */
-  .topbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    margin-bottom: 22px;
-  }
+  /* 标题栏：在横幅上与金色背景融为一体，离开横幅后变成白底 */
+  .top { position: fixed; inset: 0 0 auto; z-index: 10; border-bottom: 1px solid transparent; transition: background-color .2s, border-color .2s; }
+  .brand { transform: translateX(-6px); transition: transform .2s; }
+  .solid .brand { transform: none; }
+  .top.solid { background: #FFFFFF; border-color: var(--line); }
+  .top .wrap { display: flex; align-items: center; justify-content: space-between; height: 64px; }
+  .top a { display: flex; align-items: center; min-height: 44px; text-decoration: none; }
+  .brand { gap: 10px; font-size: 19px; font-weight: 600; white-space: nowrap; }
+  .brand img { display: block; width: 36px; height: 36px; }
+  .top nav { display: flex; gap: 4px; margin-right: -14px; font-size: 15px; }
+  .top nav a { padding: 0 14px; border-radius: 10px; white-space: nowrap; transition: background-color .15s; }
+  .top nav a:hover { background: rgba(32, 29, 26, .08); }
 
-  .brand {
-    display: flex;
-    align-items: center;
-    gap: 11px;
-    min-width: 0;
-  }
+  /* 页头横幅：“芝麻”两个字由 2,044 粒芝麻排成 */
+  .hero { position: relative; background: var(--gold); overflow: hidden; }
+  .hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .hero .wrap { display: flex; align-items: center; gap: 56px; padding: 76px 0 84px; }
+  .word { flex: none; width: 400px; aspect-ratio: 2.1; }
+  .intro { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
+  .intro p { font-size: clamp(24px, 3vw, 34px); line-height: 1.35; font-weight: 600; text-wrap: balance; }
+  .keep { white-space: nowrap; }
+  #nameBtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 10px; background: none; font-weight: 600; white-space: nowrap; transition: background-color .15s; }
+  #nameBtn svg { width: 14px; height: 14px; flex: none; }
+  #nameBtn:hover:not(:disabled) { background: rgba(32, 29, 26, .1); }
+  #nameBtn:disabled { opacity: .5; cursor: default; }
 
-  .brand-mark {
-    width: 36px;
-    height: 36px;
-    flex-shrink: 0;
+  /* 输入框压住横幅下沿，打开页面就能看到 */
+  main { position: relative; margin-top: -48px; }
+
+  /* 输入框 */
+  .editor {
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    background: #FFFFFF;
+    transition: border-color .15s, box-shadow .15s;
+  }
+  .editor:has(textarea:focus) { box-shadow: 0 0 0 4px #FFE3A1; }
+  #inputText {
     display: block;
-  }
-
-  .brand-name {
-    margin: 0;
-    font-size: 21px;
-    font-weight: 700;
-    letter-spacing: -0.015em;
-    line-height: 1.15;
-    color: var(--ink);
-  }
-
-  .topbar-right {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    flex-shrink: 0;
-  }
-
-  .status-pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 7px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid var(--border);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink-2);
-    white-space: nowrap;
-  }
-
-  .status-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: var(--accent);
-    transition: background-color 0.2s ease;
-    flex-shrink: 0;
-  }
-
-  .status-dot.ready { background: var(--ok); }
-  .status-dot.err { background: var(--err); }
-
-  .gh-link {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    height: 32px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.78);
-    border: 1px solid var(--border);
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--ink);
-    text-decoration: none;
-    white-space: nowrap;
-    transition: border-color 0.15s ease, background-color 0.15s ease;
-  }
-
-  .gh-link:hover {
-    background: var(--surface);
-    border-color: var(--border-strong);
-  }
-
-  /* Studio Card */
-  .studio {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 20px;
-    box-shadow: var(--shadow-card);
-  }
-
-  /* Tier Selector */
-  .tier-grid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 10px;
-    margin-bottom: 18px;
-  }
-
-  .tier-card {
-    appearance: none;
-    text-align: left;
-    background: var(--well);
-    border: 1px solid transparent;
-    border-radius: 14px;
-    padding: 13px 14px;
-    cursor: pointer;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
-  }
-
-  .tier-card:hover:not(.active) {
-    border-color: var(--border-strong);
-    background: #EAE4D8;
-  }
-
-  .tier-card:active {
-    transform: scale(0.99);
-  }
-
-  .tier-card.active {
-    background: var(--ink);
-    border-color: var(--ink);
-    color: #FAF7F2;
-  }
-
-  .tier-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
     width: 100%;
-  }
-
-  .tier-fmt {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--ink-2);
-  }
-
-  .tier-card.active .tier-fmt {
-    color: rgba(250, 247, 242, 0.68);
-  }
-
-  .tier-indicator {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    border: 1.5px solid var(--ink-3);
-    transition: background-color 0.16s ease, border-color 0.16s ease;
-  }
-
-  .tier-card.active .tier-indicator {
-    background: var(--scope-accent);
-    border-color: var(--scope-accent);
-  }
-
-  .tier-size {
-    font-family: var(--mono);
-    font-size: 23px;
-    font-weight: 700;
-    letter-spacing: -0.025em;
-    line-height: 1.15;
-    font-variant-numeric: tabular-nums;
-    color: var(--ink);
-  }
-
-  .tier-card.active .tier-size {
-    color: #FAF7F2;
-  }
-
-  .tier-tag {
-    font-size: 12px;
-    color: var(--ink-2);
-    line-height: 1.3;
-  }
-
-  .tier-card.active .tier-tag {
-    color: rgba(250, 247, 242, 0.72);
-  }
-
-  /* Presets */
-  .presets {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 7px;
-    margin-bottom: 12px;
-  }
-
-  .chip {
-    appearance: none;
-    height: 30px;
-    padding: 0 12px;
-    border-radius: 999px;
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--ink-2);
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-  }
-
-  .chip:hover {
-    background: var(--well);
-    border-color: var(--border-strong);
-    color: var(--ink);
-  }
-
-  .chip.active {
-    background: var(--accent-soft);
-    border-color: rgba(197, 93, 38, 0.35);
-    color: var(--accent);
-  }
-
-  /* Input Box */
-  .input-box {
-    width: 100%;
-    min-height: 82px;
-    resize: vertical;
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    background: #FCFAF6;
-    color: var(--ink);
-    padding: 13px 16px;
-    font-size: 16.5px;
+    min-height: 88px;
+    max-height: 40vh;
+    padding: 16px 18px 8px;
+    border: 0;
+    background: none;
+    font-size: 20px;
     line-height: 1.6;
+    resize: none;
     outline: none;
-    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
   }
+  #inputText::placeholder { color: var(--muted); opacity: 1; }
+  .bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 10px 10px; }
 
-  .input-box::placeholder {
-    color: var(--ink-3);
-  }
+  .g2p { display: flex; padding: 3px; border-radius: 10px; background: var(--soft); }
+  .g2p label { position: relative; }
+  .g2p span { display: flex; align-items: center; justify-content: center; height: 38px; padding: 0 14px; border-radius: 8px; font-size: 14px; color: var(--muted); white-space: nowrap; }
+  .g2p label:hover span { color: var(--ink); }
+  .g2p input:checked + span { background: #FFFFFF; color: var(--ink); font-weight: 500; box-shadow: 0 1px 3px rgba(32, 29, 26, .16); }
 
-  .input-box:focus {
-    background: var(--surface);
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
-  }
+  #speakBtn, #dlBtn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; border-radius: 10px; white-space: nowrap; transition: background-color .15s; }
+  #speakBtn { min-width: 124px; padding: 0 22px; border: 0; background: var(--ink); color: #FFFFFF; font-weight: 600; }
+  #speakBtn:hover:not(:disabled) { background: #45403A; }
+  #speakBtn svg { color: var(--gold); }
+  #dlBtn { padding: 0 16px; border: 1px solid var(--line); background: #FFFFFF; color: var(--ink); font-size: 15px; }
+  #dlBtn:hover:not(:disabled) { background: var(--soft); }
+  #speakBtn:disabled, #dlBtn:disabled { opacity: .45; cursor: default; }
+  #speakBtn svg { width: 16px; height: 16px; flex: none; }
+  .i-stop, .playing .i-play { display: none; }
+  .playing .i-stop { display: block; }
 
-  /* Toolbar */
-  .toolbar {
+  .samples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .samples button { height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 18px; background: #FFFFFF; font-size: 14px; }
+  .samples button:hover { background: var(--soft); }
+  .samples button[aria-pressed="true"] { background: var(--gold-soft); border-color: var(--gold); }
+
+  /* 语音模型 */
+  .voices { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin-top: 28px; }
+  .voices legend { padding: 0; margin-bottom: 8px; font-size: 15px; font-weight: 600; }
+  .voices label { position: relative; }
+  .voices label > span {
     display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 12px;
     flex-wrap: wrap;
-    margin-top: 14px;
-  }
-
-  .segmented {
-    display: inline-flex;
-    align-items: center;
-    padding: 3px;
-    border-radius: 11px;
-    background: var(--well);
-    border: 1px solid rgba(27, 24, 21, 0.05);
-    gap: 2px;
-  }
-
-  .seg-btn {
-    appearance: none;
-    height: 32px;
-    padding: 0 12px;
-    border: none;
-    border-radius: 8px;
-    background: transparent;
-    color: var(--ink-2);
-    font-size: 12.5px;
-    font-weight: 500;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
-  }
-
-  .seg-btn:hover:not(.active) {
-    color: var(--ink);
-  }
-
-  .seg-btn.active {
-    background: var(--surface);
-    color: var(--ink);
-    font-weight: 600;
-    box-shadow: 0 1px 2px rgba(27, 24, 21, 0.08);
-  }
-
-  .actions {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .btn {
-    appearance: none;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 7px;
-    height: 38px;
-    padding: 0 14px;
-    border-radius: 11px;
-    font-size: 13.5px;
-    font-weight: 600;
-    cursor: pointer;
-    white-space: nowrap;
-    transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
-  }
-
-  .btn:active:not(:disabled) {
-    transform: translateY(0.5px);
-  }
-
-  .btn:disabled {
-    opacity: 0.42;
-    cursor: not-allowed;
-  }
-
-  .btn-primary {
-    background: var(--accent);
-    color: #FFFFFF;
-    border: 1px solid transparent;
-    padding: 0 16px 0 15px;
-  }
-
-  .btn-primary:hover:not(:disabled) {
-    background: var(--accent-hover);
-  }
-
-  .kbd-hint {
-    font-family: var(--mono);
-    font-size: 11px;
-    font-weight: 500;
-    padding: 2px 5px;
-    border-radius: 5px;
-    background: rgba(255, 255, 255, 0.20);
-    color: rgba(255, 255, 255, 0.92);
-    letter-spacing: 0.02em;
-    margin-left: 2px;
-  }
-
-  .btn-secondary {
-    background: var(--surface);
-    color: var(--ink);
-    border: 1px solid var(--border);
-  }
-
-  .btn-secondary:hover:not(:disabled) {
-    background: var(--well);
-    border-color: var(--border-strong);
-  }
-
-  /* Acoustic Instrument Scope */
-  .scope-panel {
-    margin-top: 16px;
-    background: var(--scope-bg);
-    border-radius: 15px;
-    overflow: hidden;
-    color: #F4EFE7;
-    border: 1px solid #1B1815;
-  }
-
-  .scope-reading {
-    display: flex;
     align-items: baseline;
-    gap: 12px;
-    padding: 12px 16px;
-    border-bottom: 1px solid var(--scope-line);
-    min-height: 46px;
+    gap: 0 10px;
+    height: 100%;
+    padding: 11px 16px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    transition: background-color .15s;
+  }
+  .voices label:hover > span { background: var(--soft); }
+  .voices input:checked + span { background: var(--gold); border-color: var(--gold); }
+  .voices input:checked + span small { color: var(--ink); }
+  .voices b { font: 700 24px/1.35 var(--num); white-space: nowrap; }
+  .voices small { font-size: 14px; color: var(--muted); white-space: nowrap; }
+
+  /* 拼音、波形 */
+  .viz { margin-top: 20px; padding: 22px 24px 18px; border-radius: 14px; background: var(--gold-soft); }
+  #readingOut { display: flex; flex-wrap: wrap; gap: 8px 12px; min-height: 46px; max-height: 154px; overflow-y: auto; }
+  .syl { display: grid; justify-items: center; font-size: 16px; line-height: 1.4; }
+  .syl svg { width: 27px; height: 18px; fill: none; stroke: var(--orange); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+  .pause { width: 6px; }
+
+  .field { position: relative; height: clamp(200px, 32vh, 280px); margin-top: 8px; }
+  #wave { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: pointer; }
+  .caption { display: flex; align-items: center; justify-content: space-between; gap: 12px 24px; margin-top: 8px; font-size: 14px; color: var(--muted); }
+  .caption p + p { margin-top: 2px; }
+
+  /* 模型的字符串形式 */
+  .code { margin-top: 72px; padding: 32px 36px 36px; border-radius: 14px; background: var(--ink); color: #FFFFFF; }
+  .code p { margin-top: 8px; color: #CFC8BD; }
+  .code .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
+  .code fieldset { display: flex; gap: 6px; }
+  .code label { position: relative; }
+  .code label span { display: flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px; border-radius: 9px; font: 700 17px/1 var(--num); color: #CFC8BD; white-space: nowrap; }
+  .code label:hover span { background: #3A3631; }
+  .code input:checked + span { background: var(--gold); color: var(--ink); }
+  .code :focus-visible, .code input:focus-visible + span { outline-color: #FFFFFF; }
+  #copyBtn { height: 40px; min-width: 88px; padding: 0 16px; border: 1px solid #6F685F; border-radius: 9px; background: none; font-size: 15px; }
+  #copyBtn:hover { background: #3A3631; }
+  #modelText {
+    margin: 18px 0 0;
+    max-height: 460px;
+    overflow-y: auto;
+    font: 16px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color: var(--gold);
+    white-space: pre-wrap;
+    word-break: break-all;
   }
 
-  .scope-label {
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    color: var(--scope-accent);
-    flex-shrink: 0;
-  }
-
-  .reading-out {
-    font-family: var(--mono);
-    font-size: 12.75px;
-    line-height: 1.65;
-    color: #EFEAE0;
-    word-break: break-word;
-    min-width: 0;
-    flex: 1;
-  }
-
-  .reading-empty {
-    color: rgba(239, 234, 224, 0.45);
-    font-family: var(--sans);
-    font-size: 13px;
-  }
-
-  .syl-sep {
-    color: rgba(239, 234, 224, 0.34);
-  }
-
-  .t1 { color: var(--tone-1); font-weight: 600; }
-  .t2 { color: var(--tone-2); font-weight: 600; }
-  .t3 { color: var(--tone-3); font-weight: 600; }
-  .t4 { color: var(--tone-4); font-weight: 600; }
-  .t5 { color: var(--tone-5); font-weight: 600; }
-
-  .scope-canvas-wrap {
-    padding: 14px 16px;
-    position: relative;
-  }
-
-  canvas#wave {
-    width: 100%;
-    height: 108px;
-    display: block;
-    cursor: default;
-  }
-
-  canvas#wave.replayable {
-    cursor: pointer;
-  }
-
-  .scope-footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 10px 18px;
-    flex-wrap: wrap;
-    padding: 10px 16px;
-    border-top: 1px solid var(--scope-line);
-    font-size: 12px;
-    color: rgba(244, 239, 231, 0.62);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .scope-footer strong {
-    color: #FAF7F2;
-    font-weight: 600;
-  }
-
-  .scope-footer .hl {
-    color: var(--scope-accent);
-    font-weight: 600;
-  }
-
-  .nowrap {
-    white-space: nowrap;
-  }
-
-  /* Compare Card */
-  .compare-card {
-    margin-top: 16px;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 20px;
-    padding: 20px;
-    box-shadow: var(--shadow-card);
-  }
-
-  .compare-title {
-    margin: 0 0 14px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--ink);
-    display: flex;
-    align-items: baseline;
-    justify-content: space-between;
-    gap: 12px;
-  }
-
-  .compare-scale-note {
-    font-size: 12px;
-    font-weight: 400;
-    color: var(--ink-3);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .compare-list {
+  /* 体积：整块面积就是 60 MB，黑色方块按同一比例画 */
+  .scale {
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    justify-content: space-between;
+    gap: 56px;
+    min-height: 460px;
+    margin: 72px 0 0;
+    padding: 36px;
+    border-radius: 14px;
+    background: var(--gold);
+  }
+  .scale p { margin-top: 10px; }
+  .specks { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 28px 20px; }
+  .specks i { display: block; background: var(--ink); }
+  .specks li { display: grid; grid-template-rows: 8px auto; align-items: end; }
+  .specks b { margin-top: 8px; font: 700 28px/1.3 var(--num); }
+  .specks span { font-size: 15px; }
+
+  /* 横向对比，长度按真实体积 */
+  .chart { margin: 72px 0 64px; }
+  .chart ul { list-style: none; margin: 24px 0 0; padding: 0; display: grid; gap: 14px; }
+  .chart li { display: grid; grid-template-columns: 8em minmax(0, 1fr); align-items: center; gap: 12px; }
+  .chart div { display: flex; align-items: center; gap: 10px; }
+  .chart i { display: block; flex: none; height: 26px; border-radius: 0 5px 5px 0; background: var(--gold); }
+  .chart b { font: 700 18px/1 var(--num); white-space: nowrap; }
+  .chart .ours { font-weight: 600; }
+  .chart .ours svg { width: 12px; height: 16px; flex: none; }
+  .chart .ours b { font-size: 26px; }
+
+  footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--muted); font-size: 14px; }
+
+  @media (max-width: 560px) {
+    .wrap, main, footer { width: calc(100% - 32px); }
+    html { scroll-padding-top: 76px; }
+    .top .wrap { height: 56px; }
+    .brand { gap: 8px; font-size: 17px; }
+    .brand img { width: 32px; height: 32px; }
+    .top nav { gap: 0; margin-right: -8px; font-size: 14px; }
+    .top nav a { padding: 0 8px; }
+    .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; padding: 64px 0 68px; }
+    .word { width: 100%; max-width: 230px; }
+    .intro { display: contents; }
+    .intro p { position: relative; grid-row: 2; grid-column: 1 / -1; font-size: 21px; }
+    #nameBtn { position: relative; padding: 0 14px; font-size: 15px; }
+    #inputText { font-size: 18px; padding: 14px 14px 6px; }
+    .g2p, .g2p label { flex: 1; }
+    .g2p { flex-basis: 100%; }
+    .g2p span { padding: 0 4px; font-size: 13px; }
+    #speakBtn { flex: 1; }
+    .samples { flex-wrap: nowrap; margin-inline: -16px; padding-inline: 16px; overflow-x: auto; scrollbar-width: none; }
+    .samples button { flex: none; }
+    .voices { gap: 6px; margin-top: 20px; }
+    .voices label > span { flex-direction: column; align-items: center; padding: 8px 2px; }
+    .voices b { font-size: 20px; }
+    .voices small { font-size: 13px; }
+    .viz { margin-inline: -16px; padding: 18px 16px; border-radius: 0; }
+    .field { height: 190px; }
+    .code { margin-top: 48px; padding: 24px 20px; }
+    .code fieldset { flex: 1 1 100%; gap: 4px; }
+    .code label { flex: 1; }
+    .code label span { padding: 0 4px; font-size: 16px; }
+    #copyBtn { flex: 1; }
+    #modelText { font-size: 13.5px; }
+    .scale { margin: 48px 0 0; padding: 24px 20px; }
+    .specks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .chart { margin: 56px 0 48px; }
+    .chart li { grid-template-columns: 6.4em minmax(0, 1fr); font-size: 15px; gap: 8px; }
+    .chart i { height: 22px; }
+    .chart b { font-size: 16px; }
+    h2 { font-size: 23px; }
   }
 
-  .bar-row {
-    display: grid;
-    grid-template-columns: 230px 1fr 94px;
-    align-items: center;
-    gap: 14px;
-    padding: 7px 10px;
-    margin: 0 -10px;
-    border-radius: 10px;
-    font-size: 13px;
-    border: 1px solid transparent;
-    background: transparent;
-    text-align: left;
-    width: calc(100% + 20px);
-    transition: background-color 0.14s ease, border-color 0.14s ease;
+  @media (min-width: 561px) and (max-width: 860px) {
+    .hero .wrap { gap: 32px; }
+    .word { width: 46%; }
+    .voices label > span { flex-direction: column; }
   }
 
-  button.bar-row {
-    cursor: pointer;
-  }
-
-  button.bar-row:hover:not(.selected) {
-    background: var(--well);
-  }
-
-  .bar-row.selected {
-    background: var(--accent-soft);
-    border-color: rgba(197, 93, 38, 0.24);
-  }
-
-  .bar-name {
-    color: var(--ink-2);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .bar-row.zhima .bar-name {
-    color: var(--ink);
-    font-weight: 500;
-  }
-
-  .bar-row.selected .bar-name,
-  .bar-row.selected .bar-size {
-    color: var(--accent);
-    font-weight: 600;
-  }
-
-  .bar-track {
-    height: 10px;
-    border-radius: 999px;
-    background: var(--well);
-    overflow: hidden;
-  }
-
-  .bar-row.selected .bar-track {
-    background: rgba(197, 93, 38, 0.14);
-  }
-
-  .bar-fill {
-    height: 100%;
-    border-radius: 999px;
-    background: #C7C0B4;
-    transition: width 0.25s ease, background-color 0.15s ease;
-  }
-
-  .bar-row.zhima .bar-fill {
-    background: #3D3630;
-  }
-
-  .bar-row.combo .bar-fill {
-    background: #8D6A4A;
-  }
-
-  .bar-row.selected .bar-fill {
-    background: var(--accent);
-  }
-
-  .bar-size {
-    text-align: right;
-    font-family: var(--mono);
-    font-size: 12.5px;
-    color: var(--ink-2);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-  }
-
-  /* Footer */
-  .footer {
-    margin-top: 22px;
-    text-align: center;
-    font-size: 12.5px;
-    line-height: 1.7;
-    color: var(--ink-3);
-  }
-
-  .footer a {
-    color: var(--ink-2);
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-decoration-color: rgba(27, 24, 21, 0.22);
-  }
-
-  .footer a:hover {
-    color: var(--accent);
-    text-decoration-color: var(--accent);
-  }
-
-  /* Responsive */
-  @media (max-width: 720px) {
-    .bar-row {
-      grid-template-columns: 168px 1fr 78px;
-      gap: 10px;
-      font-size: 12.5px;
-    }
-  }
-
-  @media (max-width: 640px) {
-    .page {
-      padding: 18px 14px 40px;
-    }
-
-    .topbar {
-      flex-wrap: nowrap;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .brand {
-      gap: 8px;
-    }
-
-    .brand-mark {
-      width: 30px;
-      height: 30px;
-    }
-
-    .brand-name {
-      font-size: 18px;
-      white-space: nowrap;
-    }
-
-    .topbar-right {
-      gap: 6px;
-    }
-
-    .status-pill,
-    .gh-link {
-      height: 30px;
-      padding: 0 9px;
-      font-size: 11.5px;
-    }
-
-    .studio,
-    .compare-card {
-      padding: 15px;
-      border-radius: 16px;
-    }
-
-    .tier-grid {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 8px;
-    }
-
-    .tier-size {
-      font-size: 20px;
-    }
-
-    .input-box {
-      font-size: 16px;
-      min-height: 92px;
-      padding: 12px 13px;
-    }
-
-    .toolbar {
-      flex-direction: column;
-      align-items: stretch;
-      gap: 10px;
-    }
-
-    .segmented {
-      display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-
-    .seg-btn {
-      padding: 0 6px;
-      font-size: 12px;
-      text-align: center;
-    }
-
-    .actions {
-      display: grid;
-      grid-template-columns: 1fr auto auto;
-    }
-
-    .kbd-hint {
-      display: none;
-    }
-
-    .scope-reading {
-      flex-direction: column;
-      gap: 4px;
-      padding: 11px 13px;
-    }
-
-    .scope-canvas-wrap {
-      padding: 12px 13px;
-    }
-
-    canvas#wave {
-      height: 92px;
-    }
-
-    .scope-footer {
-      flex-direction: column;
-      align-items: flex-start;
-      gap: 4px;
-      padding: 10px 13px;
-    }
-
-    .bar-row {
-      grid-template-columns: 1fr 78px;
-      gap: 4px 10px;
-      padding: 7px 8px;
-      margin: 0 -8px;
-      width: calc(100% + 16px);
-    }
-
-    .bar-name {
-      grid-column: 1 / 2;
-    }
-
-    .bar-size {
-      grid-column: 2 / 3;
-      grid-row: 1 / 2;
-    }
-
-    .bar-track {
-      grid-column: 1 / -1;
-      height: 8px;
-    }
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; }
+    html { scroll-behavior: auto; }
   }
 </style>
 </head>
 <body>
-<div class="page">
-  <header class="topbar">
-    <div class="brand">
-      <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
-        <path d="M18 2.5C25.2 9.4 30.5 16.2 30.5 22.8 30.5 29.6 25 33.5 18 33.5S5.5 29.6 5.5 22.8C5.5 16.2 10.8 9.4 18 2.5Z" fill="#1B1815"/>
-        <path d="M10.5 23h2.4l1.9-5 2.7 10 2.7-7.2 1.9 2.2h3.4" fill="none" stroke="#E89242" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
-      </svg>
-      <h1 class="brand-name">芝麻 TTS</h1>
-    </div>
-    <div class="topbar-right">
-      <div class="status-pill" role="status" aria-live="polite">
-        <span id="statusDot" class="status-dot"></span>
-        <span id="statusText">正在加载引擎…</span>
-      </div>
-      <a class="gh-link" href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener">
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
-        </svg>
-        <span>GitHub ↗</span>
-      </a>
-    </div>
-  </header>
+<header class="top" id="top">
+  <div class="wrap">
+    <a class="brand" href="#hero"><img src="./logo.svg" alt="">芝麻 TTS</a>
+    <nav aria-label="页面导航">
+      <a href="#try">试听</a>
+      <a href="#scale">体积</a>
+      <a href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
 
-  <main class="studio">
-    <div class="tier-grid" id="tierGroup" role="radiogroup" aria-label="声学模型档位">
-      <button type="button" class="tier-card active" data-voice="2kb" role="radio" aria-checked="true">
-        <div class="tier-head">
-          <span class="tier-fmt">K2FN</span>
-          <span class="tier-indicator" aria-hidden="true"></span>
-        </div>
-        <div class="tier-size" id="tierSize-2kb">2,044 B</div>
-        <div class="tier-tag">推荐音质</div>
-      </button>
-      <button type="button" class="tier-card" data-voice="754b" role="radio" aria-checked="false">
-        <div class="tier-head">
-          <span class="tier-fmt">A5V2</span>
-          <span class="tier-indicator" aria-hidden="true"></span>
-        </div>
-        <div class="tier-size" id="tierSize-754b">765 B</div>
-        <div class="tier-tag">轻量平衡</div>
-      </button>
-      <button type="button" class="tier-card" data-voice="500b" role="radio" aria-checked="false">
-        <div class="tier-head">
-          <span class="tier-fmt">A5HF</span>
-          <span class="tier-indicator" aria-hidden="true"></span>
-        </div>
-        <div class="tier-size" id="tierSize-500b">500 B</div>
-        <div class="tier-tag">极限压缩</div>
-      </button>
-      <button type="button" class="tier-card" data-voice="252b" role="radio" aria-checked="false">
-        <div class="tier-head">
-          <span class="tier-fmt">A26</span>
-          <span class="tier-indicator" aria-hidden="true"></span>
-        </div>
-        <div class="tier-size" id="tierSize-252b">248 B</div>
-        <div class="tier-tag">最小体积</div>
+<section class="hero" id="hero">
+  <h1 class="sr">芝麻 TTS</h1>
+  <canvas id="logo" aria-hidden="true"></canvas>
+  <div class="wrap">
+    <div class="word" id="word"></div>
+    <div class="intro">
+      <p>最小只有 <span class="keep">248 字节的</span>中文语音合成</p>
+      <button type="button" id="nameBtn" disabled>
+        <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
+        听“芝麻”
       </button>
     </div>
+  </div>
+</section>
 
-    <div class="presets" id="presets">
-      <button type="button" class="chip active" data-text="早上好，今天天气真不错。">日常问候</button>
-      <button type="button" class="chip" data-text="银行行长说，这件事很重要，一定要做好。">多音字消歧</button>
-      <button type="button" class="chip" data-text="芝麻TTS是一个只有2KB的中文语音合成模型。">模型介绍</button>
-      <button type="button" class="chip" data-text="2026年，我在浏览器里用252字节合成了中文语音！">年份与数字</button>
-      <button type="button" class="chip" data-text="一二三四五，上山打老虎，你好吗？">声调与变调</button>
-      <button type="button" class="chip" data-text="99.5%的人觉得音乐让人快乐。">百分数与小数</button>
-    </div>
-
-    <textarea
-      id="inputText"
-      class="input-box"
-      placeholder="输入中文文本，支持数字、小数、百分数与常见英文缩写；切换为直接拼音后可输入带调拼音。"
-      aria-label="合成文本"
-    >早上好，今天天气真不错。</textarea>
-
-    <div class="toolbar">
-      <div class="segmented" id="g2pGroup" role="radiogroup" aria-label="汉字转拼音模型">
-        <button type="button" class="seg-btn active" data-g2p="10kb" role="radio" aria-checked="true">10 KB 汉字</button>
-        <button type="button" class="seg-btn" data-g2p="6kb" role="radio" aria-checked="false">6.7 KB 极简</button>
-        <button type="button" class="seg-btn" data-g2p="off" role="radio" aria-checked="false">直接拼音</button>
-      </div>
-      <div class="actions">
-        <button type="button" id="speakBtn" class="btn btn-primary" disabled>
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <path d="M3.5 2.4a.8.8 0 0 1 1.22-.68l8.8 5.6a.8.8 0 0 1 0 1.36l-8.8 5.6A.8.8 0 0 1 3.5 13.6V2.4Z"/>
-          </svg>
-          <span>播放语音</span>
-          <span id="kbdHint" class="kbd-hint">Ctrl↵</span>
-        </button>
-        <button type="button" id="stopBtn" class="btn btn-secondary" disabled>
-          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
-            <rect x="3" y="3" width="10" height="10" rx="2"/>
-          </svg>
-          <span>停止</span>
-        </button>
-        <button type="button" id="dlBtn" class="btn btn-secondary" disabled>
-          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M8 2.5v7.8"/>
-            <path d="m4.7 7.1 3.3 3.4 3.3-3.4"/>
-            <path d="M2.5 12.8h11"/>
-          </svg>
-          <span>下载 WAV</span>
+<main>
+  <section id="try" aria-label="试听">
+    <div class="editor">
+      <textarea id="inputText" rows="2" spellcheck="false" aria-label="要朗读的文字" placeholder="输入想听的中文">早上好，今天天气真不错。</textarea>
+      <div class="bar">
+        <fieldset class="g2p" id="g2pGroup">
+          <legend class="sr">输入方式</legend>
+          <label><input type="radio" name="g2p" value="10kb" checked><span>输入汉字</span></label>
+          <label><input type="radio" name="g2p" value="off"><span>输入拼音</span></label>
+        </fieldset>
+        <button type="button" id="speakBtn" aria-keyshortcuts="Control+Enter Meta+Enter" disabled>
+          <svg class="i-play" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
+          <svg class="i-stop" viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><rect x="3" y="3" width="12" height="12" rx="1.500"/></svg>
+          <span id="speakLabel">播放</span>
         </button>
       </div>
     </div>
+    <div class="samples" id="samples" role="group" aria-label="示例文字"></div>
 
-    <div class="scope-panel">
-      <div class="scope-reading">
-        <span class="scope-label">拼音</span>
-        <div id="readingOut" class="reading-out"><span class="reading-empty">等待引擎加载完成后自动预览拼音</span></div>
-      </div>
-      <div class="scope-canvas-wrap">
-        <canvas id="wave" width="800" height="108" aria-label="音频波形预览，点击可重新播放"></canvas>
-      </div>
-      <div class="scope-footer">
-        <span id="bundleMeta">声学 <strong>2,044 B</strong> · G2P <strong>10,318 B</strong> · 浏览器总加载 <strong>—</strong></span>
-        <span id="perfText">按 Ctrl 或 ⌘ + Enter 可直接合成播放</span>
-      </div>
-    </div>
-  </main>
+    <fieldset class="voices" id="voiceGroup">
+      <legend>语音模型</legend>
+      <label><input type="radio" name="voice" value="2kb" checked><span><b>2,044 B</b><small>音质最好</small></span></label>
+      <label><input type="radio" name="voice" value="754b"><span><b>765 B</b><small>轻量平衡</small></span></label>
+      <label><input type="radio" name="voice" value="500b"><span><b>500 B</b><small>极限压缩</small></span></label>
+      <label><input type="radio" name="voice" value="252b"><span><b>248 B</b><small>体积最小</small></span></label>
+    </fieldset>
 
-  <section class="compare-card" aria-label="模型体积对比">
-    <h2 class="compare-title">
-      <span>模型体积对比（对数比例）</span>
-      <span class="compare-scale-note">100 B → 60 MB</span>
-    </h2>
-    <div class="compare-list">
-      <div class="bar-row">
-        <span class="bar-name">主流中文 TTS（VITS 等）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-vits"></div></div>
-        <span class="bar-size">约 60 MB</span>
+    <div class="viz">
+      <div id="readingOut" aria-label="拼音"></div>
+      <div class="field"><canvas id="wave" role="img" aria-label="由芝麻排成的语音波形"></canvas></div>
+      <div class="caption">
+        <div>
+          <p>一粒芝麻代表语音模型里的一个字节，这里共有 <span class="num" id="seedCount">2,044</span> 粒。</p>
+          <p id="perfText" role="status">正在加载语音模型…</p>
+        </div>
+        <button type="button" id="dlBtn" disabled>下载 WAV</button>
       </div>
-      <div class="bar-row">
-        <span class="bar-name">轻量神经网络 TTS（kome-min 级）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-kome"></div></div>
-        <span class="bar-size">15.8 KB</span>
-      </div>
-      <div class="bar-row zhima combo">
-        <span class="bar-name">芝麻 TTS 252 B + 6.7 KB 汉字 G2P</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-combo"></div></div>
-        <span class="bar-size" id="barSize-combo">7.0 KB</span>
-      </div>
-      <button type="button" class="bar-row zhima selected" data-voice="2kb">
-        <span class="bar-name">芝麻 TTS 2 KB（K2FN）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-2kb"></div></div>
-        <span class="bar-size" id="barSize-2kb">2,044 B</span>
-      </button>
-      <button type="button" class="bar-row zhima" data-voice="754b">
-        <span class="bar-name">芝麻 TTS 754 B（A5V2）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-754b"></div></div>
-        <span class="bar-size" id="barSize-754b">765 B</span>
-      </button>
-      <button type="button" class="bar-row zhima" data-voice="500b">
-        <span class="bar-name">芝麻 TTS 500 B（A5HF）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-500b"></div></div>
-        <span class="bar-size" id="barSize-500b">500 B</span>
-      </button>
-      <button type="button" class="bar-row zhima" data-voice="252b">
-        <span class="bar-name">芝麻 TTS 252 B（A26）</span>
-        <div class="bar-track"><div class="bar-fill" id="barFill-252b"></div></div>
-        <span class="bar-size" id="barSize-252b">248 B</span>
-      </button>
     </div>
   </section>
 
-  <footer class="footer">
-    全部推理在浏览器本地通过零依赖 WebAssembly 完成，模型基于标贝 BZNSYP 语料训练，架构启发自
-    <a href="https://github.com/sizumita/awa-tts" target="_blank" rel="noopener">awa-tts</a>，源代码见
-    <a href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener">di404/zhima-tts</a>。
-  </footer>
-</div>
+  <section class="code">
+    <h2>整个模型可以写成一串字符</h2>
+    <p id="textInfo"></p>
+    <div class="tools">
+      <fieldset id="textGroup">
+        <legend class="sr">要显示的模型</legend>
+        <label><input type="radio" name="text" value="252b"><span>248 B</span></label>
+        <label><input type="radio" name="text" value="500b" checked><span>500 B</span></label>
+        <label><input type="radio" name="text" value="754b"><span>765 B</span></label>
+        <label><input type="radio" name="text" value="2kb"><span>2,044 B</span></label>
+      </fieldset>
+      <button type="button" id="copyBtn">复制</button>
+    </div>
+    <pre id="modelText" tabindex="0" aria-label="模型的 Base64 字符串"></pre>
+  </section>
+
+  <section class="scale" id="scale">
+    <div>
+      <h2>如果这整块黄色是 60&nbsp;MB</h2>
+      <p>常见的中文语音合成模型大约就有这么大。</p>
+    </div>
+    <ul class="specks" id="specks"></ul>
+  </section>
+
+  <section class="chart">
+    <h2>和其他语音合成模型对比</h2>
+    <ul id="bars"></ul>
+  </section>
+</main>
+
+<footer>
+  <p>语音合成全部在你的浏览器里完成，使用标贝 BZNSYP 语料训练。</p>
+</footer>
 
 <script>
 (() => {
   const SR = 24000;
-  const LOG_MIN = Math.log10(100);
-  const LOG_MAX = Math.log10(60_000_000);
-  const N_BARS = 64;
-
-  const enc = new TextEncoder();
-  const dec = new TextDecoder();
-
-  const VOICE_META = {
-    '2kb':  { url: './models/zhima-voice-2kb.k2fn',  wasm: './zhima_tts.wasm',      defaultBytes: 2044 },
-    '754b': { url: './models/zhima-voice-754b.a5v2', wasm: './zhima_tts.wasm',      defaultBytes: 765  },
-    '500b': { url: './models/zhima-voice-500b.a5hf', wasm: './zhima_tts.wasm',      defaultBytes: 500  },
-    '252b': { url: './models/zhima-voice-252b.a26',  wasm: './zhima_tts_252b.wasm', defaultBytes: 248  },
+  const WHOLE_BYTES = 60_000_000;
+  // 体积（MB）来自各项目 Hugging Face 仓库中推理所需的模型文件。
+  const RIVALS = [
+    ['IndexTTS-2', 5879, '5.9 GB'],
+    ['CosyVoice 3', 5423, '5.4 GB'],
+    ['Fish Speech', 1464, '1.5 GB'],
+    ['F5-TTS', 1348, '1.3 GB'],
+    ['Kokoro', 327, '327 MB'],
+    ['MeloTTS', 208, '208 MB'],
+    ['Piper', 63, '63 MB'],
+  ];
+  const SEED = 'M7.500 0C11 3 14.300 9.500 14.300 13A6.800 7 0 0 1 .7 13C.7 9.500 4 3 7.500 0Z';
+  const HANZI = /[\u3400-\u9fff]/;
+  const TTS_WASM = './zhima_tts.wasm';
+  const TTS_WASM_MIN = './zhima_tts_252b.wasm';
+  const G2P_WASM = './zhima_g2p.wasm';
+  const VOICES = {
+    '2kb':  { url: './models/zhima-voice-2kb.k2fn',  wasm: TTS_WASM,     bytes: 2044, name: '音质最好' },
+    '754b': { url: './models/zhima-voice-754b.a5v2', wasm: TTS_WASM,     bytes: 765, name: '轻量平衡' },
+    '500b': { url: './models/zhima-voice-500b.a5hf', wasm: TTS_WASM,     bytes: 500, name: '极限压缩' },
+    '252b': { url: './models/zhima-voice-252b.a26',  wasm: TTS_WASM_MIN, bytes: 248, name: '体积最小' },
   };
-  const G2P_META = {
-    '10kb': { url: './models/zhima-g2p-10kb.zg2u', defaultBytes: 10318 },
-    '6kb':  { url: './models/zhima-g2p-6kb.zg2u',  defaultBytes: 6900  },
+  const G2PS = {
+    '10kb': { url: './models/zhima-g2p-10kb.zg2u' },
   };
-
-  const wasmCache = {};
-  const modelCache = {};
-  const knownVoiceBytes = { '2kb': 2044, '754b': 765, '500b': 500, '252b': 248 };
-  const knownG2pBytes = { '10kb': 10318, '6kb': 6900 };
-
-  let currentVoiceKey = '2kb';
-  let currentG2pKey = '10kb';
-  let loadedVoiceKey = null;
-  let loadedG2pKey = null;
-  let voiceLoadSeq = 0;
-  let g2pLoadSeq = 0;
-
-  let ttsMod = null;
-  let g2pMod = null;
-  let audioCtx = null;
-  let activeSrc = null;
-  let analyser = null;
-  let playStartTime = 0;
-  let playDuration = 0;
-  let rafId = 0;
-  let lastPcm = null;
-  let previewTimer = 0;
-  let engineReady = false;
-  let sizes = { ttsWasm: 0, g2pWasm: 0, voiceModel: 2044, g2pModel: 10318 };
+  const SAMPLES = [
+    ['日常问候', '早上好，今天天气真不错。'],
+    ['多音字', '银行行长说，这件事很重要，一定要做好。'],
+    ['英文缩写', '芝麻TTS是一个只有2KB的中文语音合成模型。'],
+    ['年份和数字', '2026年，我在浏览器里用252字节合成了中文语音！'],
+    ['变调', '一二三四五，上山打老虎，你好吗？'],
+    ['百分数', '99.5%的人觉得音乐让人快乐。'],
+  ];
 
   const $ = (id) => document.getElementById(id);
-  const statusDot = $('statusDot');
-  const statusText = $('statusText');
-  const speakBtn = $('speakBtn');
-  const stopBtn = $('stopBtn');
-  const dlBtn = $('dlBtn');
-  const inputText = $('inputText');
-  const readingOut = $('readingOut');
-  const bundleMeta = $('bundleMeta');
-  const perfText = $('perfText');
-  const canvas = $('wave');
-  const ctx2d = canvas.getContext('2d');
+  const input = $('inputText'), speakBtn = $('speakBtn'), dlBtn = $('dlBtn'), perf = $('perfText');
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
-  // Platform-aware keyboard hint
-  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
-  $('kbdHint').textContent = isMac ? '⌘↵' : 'Ctrl↵';
+  let voiceKey = '2kb', g2pKey = '10kb', ready = false;
+  let result = null;         // { id, pcm }：id 记录它由哪段文字和哪组模型生成
+  let hanziBackup = null;    // 切到“直接输入拼音”前的原文
 
-  function logPct(bytes) {
-    const clamped = Math.max(100, Math.min(60_000_000, bytes));
-    return ((Math.log10(clamped) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
-  }
+  /* ---------- 加载 ---------- */
+  const files = new Map(), instances = new Map(), loadedModel = new Map();
 
-  function updateCompareBars() {
-    $('barFill-vits').style.width = `${logPct(60_000_000).toFixed(2)}%`;
-    $('barFill-kome').style.width = `${logPct(15.8 * 1024).toFixed(2)}%`;
-
-    const comboBytes = knownVoiceBytes['252b'] + knownG2pBytes['6kb'];
-    $('barFill-combo').style.width = `${logPct(comboBytes).toFixed(2)}%`;
-    $('barSize-combo').textContent = `${(comboBytes / 1024).toFixed(1)} KB`;
-
-    for (const key of Object.keys(VOICE_META)) {
-      const b = knownVoiceBytes[key];
-      $(`barFill-${key}`).style.width = `${logPct(b).toFixed(2)}%`;
-      $(`barSize-${key}`).textContent = `${b.toLocaleString()} B`;
-      $(`tierSize-${key}`).textContent = `${b.toLocaleString()} B`;
+  function fetchBytes(url) {
+    if (!files.has(url)) {
+      const job = fetch(url).then(async (res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+        return new Uint8Array(await res.arrayBuffer());
+      });
+      job.catch(() => files.delete(url));
+      files.set(url, job);
     }
-
-    document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((row) => {
-      row.classList.toggle('selected', row.dataset.voice === currentVoiceKey);
-    });
+    return files.get(url);
   }
 
-  function setStatus(text, state = 'loading') {
-    statusText.textContent = text;
-    statusDot.className = 'status-dot' + (state === 'ready' ? ' ready' : state === 'err' ? ' err' : '');
-  }
-
-  function syncSelectionUI() {
-    document.querySelectorAll('#tierGroup .tier-card').forEach((btn) => {
-      const active = btn.dataset.voice === currentVoiceKey;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', String(active));
-    });
-    document.querySelectorAll('#g2pGroup .seg-btn').forEach((btn) => {
-      const active = btn.dataset.g2p === currentG2pKey;
-      btn.classList.toggle('active', active);
-      btn.setAttribute('aria-checked', String(active));
-    });
-    document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((row) => {
-      row.classList.toggle('selected', row.dataset.voice === currentVoiceKey);
-    });
-  }
-
-  function updateBundleMeta() {
-    const voiceBytes = sizes.voiceModel;
-    if (currentG2pKey === 'off') {
-      const total = sizes.ttsWasm + voiceBytes;
-      const totalStr = sizes.ttsWasm > 0 ? `${(total / 1024).toFixed(1)} KB` : '—';
-      bundleMeta.innerHTML =
-        `声学 <strong>${voiceBytes.toLocaleString()} B</strong> · 未加载 G2P · 浏览器总加载 <strong>${totalStr}</strong>`;
-    } else {
-      const g2pBytes = sizes.g2pModel;
-      const total = sizes.ttsWasm + voiceBytes + sizes.g2pWasm + g2pBytes;
-      const totalStr = (sizes.ttsWasm > 0 && sizes.g2pWasm > 0) ? `${(total / 1024).toFixed(1)} KB` : '—';
-      bundleMeta.innerHTML =
-        `声学 <strong>${voiceBytes.toLocaleString()} B</strong> · G2P <strong>${g2pBytes.toLocaleString()} B</strong> · 浏览器总加载 <strong>${totalStr}</strong>`;
+  function getInstance(url) {
+    if (!instances.has(url)) {
+      const job = fetchBytes(url).then(async (bytes) => {
+        return (await WebAssembly.instantiate(bytes, {})).instance.exports;
+      });
+      job.catch(() => instances.delete(url));
+      instances.set(url, job);
     }
+    return instances.get(url);
   }
 
-  async function fetchBytes(url) {
-    if (modelCache[url]) return modelCache[url];
-    const res = await fetch(url);
-    if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
-    const data = new Uint8Array(await res.arrayBuffer());
-    modelCache[url] = data;
-    return data;
-  }
-
-  async function getWasmInstance(url) {
-    if (wasmCache[url]) return wasmCache[url];
-    const bytes = await fetchBytes(url);
-    const inst = await WebAssembly.instantiate(bytes, {});
-    const entry = { instance: inst.instance, size: bytes.length };
-    wasmCache[url] = entry;
-    return entry;
-  }
-
-  async function loadVoiceModel(key) {
-    const seq = ++voiceLoadSeq;
-    const vm = VOICE_META[key] || VOICE_META['2kb'];
-    const [wasmEntry, bytes] = await Promise.all([
-      getWasmInstance(vm.wasm),
-      fetchBytes(vm.url),
-    ]);
-    if (seq !== voiceLoadSeq) return false;
-
-    const inst = wasmEntry.instance;
-    const tex = inst.exports;
-    tex.wasm_reset_all();
-    const vptr = tex.wasm_alloc(bytes.length);
-    new Uint8Array(tex.memory.buffer, vptr, bytes.length).set(bytes);
-    if (!tex.tts_load(vptr, bytes.length)) throw new Error('声学模型加载失败');
-
-    ttsMod = inst;
-    sizes.ttsWasm = wasmEntry.size;
-    sizes.voiceModel = bytes.length;
-    knownVoiceBytes[key] = bytes.length;
-    loadedVoiceKey = key;
-    updateBundleMeta();
-    updateCompareBars();
-    return true;
-  }
-
-  async function loadG2pModel(key) {
-    const seq = ++g2pLoadSeq;
-    if (key === 'off') {
-      loadedG2pKey = 'off';
-      updateBundleMeta();
-      return true;
-    }
-    const [ge, bytes] = await Promise.all([
-      g2pMod ? Promise.resolve({ instance: g2pMod, size: sizes.g2pWasm }) : getWasmInstance('./zhima_g2p.wasm'),
-      fetchBytes(G2P_META[key].url),
-    ]);
-    if (seq !== g2pLoadSeq) return false;
-
-    const inst = ge.instance;
-    const ex = inst.exports;
+  // 同一个 WASM 实例一次只装一个模型；装载过程是同步的，所以并发切换不会互相打断。
+  function install(ex, wasmUrl, modelUrl, bytes, loadFn) {
+    if (loadedModel.get(wasmUrl) === modelUrl) return;
+    loadedModel.delete(wasmUrl);
     ex.wasm_reset_all();
     const ptr = ex.wasm_alloc(bytes.length);
     new Uint8Array(ex.memory.buffer, ptr, bytes.length).set(bytes);
-    if (!ex.g2p_load(ptr, bytes.length)) throw new Error('中文 G2P 模型加载失败');
-
-    g2pMod = inst;
-    sizes.g2pWasm = ge.size;
-    sizes.g2pModel = bytes.length;
-    knownG2pBytes[key] = bytes.length;
-    loadedG2pKey = key;
-    updateBundleMeta();
-    updateCompareBars();
-    return true;
+    if (!ex[loadFn](ptr, bytes.length)) throw new Error(`模型加载失败: ${modelUrl}`);
+    loadedModel.set(wasmUrl, modelUrl);
   }
 
-  async function refreshModelHeads() {
-    const jobs = [];
-    for (const [key, meta] of Object.entries(VOICE_META)) {
-      jobs.push(
-        fetch(meta.url, { method: 'HEAD' }).then((res) => {
-          const len = parseInt(res.headers.get('content-length') || '0', 10);
-          if (len > 0) knownVoiceBytes[key] = len;
-        }).catch(() => {})
-      );
-    }
-    for (const [key, meta] of Object.entries(G2P_META)) {
-      jobs.push(
-        fetch(meta.url, { method: 'HEAD' }).then((res) => {
-          const len = parseInt(res.headers.get('content-length') || '0', 10);
-          if (len > 0) knownG2pBytes[key] = len;
-        }).catch(() => {})
-      );
-    }
-    await Promise.all(jobs);
-    updateCompareBars();
-  }
-
-  function runG2p(text) {
-    if (currentG2pKey === 'off' || !g2pMod) return text;
-    const ex = g2pMod.exports;
+  function passText(ex, text) {
     ex.wasm_reset();
     const u8 = enc.encode(text);
     const ptr = ex.wasm_alloc(u8.length + 1);
     const mem = new Uint8Array(ex.memory.buffer);
     mem.set(u8, ptr);
     mem[ptr + u8.length] = 0;
-    const outLen = ex.g2p_convert(ptr);
-    if (outLen <= 0) return text;
-    const outPtr = ex.g2p_out_ptr();
-    return dec.decode(new Uint8Array(ex.memory.buffer, outPtr, outLen));
+    return ptr;
   }
 
-  function runTts(reading) {
-    const ex = ttsMod.exports;
-    ex.wasm_reset();
-    const u8 = enc.encode(reading);
-    const ptr = ex.wasm_alloc(u8.length + 1);
-    const mem = new Uint8Array(ex.memory.buffer);
-    mem.set(u8, ptr);
-    mem[ptr + u8.length] = 0;
-    const nSamp = ex.tts_synth(ptr);
-    if (nSamp <= 0) return null;
-    const pcmPtr = ex.tts_pcm_ptr();
-    return new Float32Array(ex.memory.buffer, pcmPtr, nSamp).slice();
+  async function toReading(text, key) {
+    if (key === 'off') return text;
+    const g = G2PS[key];
+    const [ex, bytes] = await Promise.all([getInstance(G2P_WASM), fetchBytes(g.url)]);
+    install(ex, G2P_WASM, g.url, bytes, 'g2p_load');
+    const len = ex.g2p_convert(passText(ex, text));
+    return len > 0 ? dec.decode(new Uint8Array(ex.memory.buffer, ex.g2p_out_ptr(), len)) : '';
+  }
+
+  async function toPcm(reading, key) {
+    const v = VOICES[key];
+    const [ex, bytes] = await Promise.all([getInstance(v.wasm), fetchBytes(v.url)]);
+    v.bytes = bytes.length;
+    const t0 = performance.now();
+    install(ex, v.wasm, v.url, bytes, 'tts_load');
+    const n = ex.tts_synth(passText(ex, reading));
+    if (n <= 0) return null;
+    const pcm = new Float32Array(ex.memory.buffer, ex.tts_pcm_ptr(), n).slice();
+    return { pcm, ms: performance.now() - t0 };
+  }
+
+  /* ---------- 合成 ---------- */
+  let seq = 0;
+  const currentId = () => JSON.stringify([input.value.trim(), voiceKey, g2pKey]);
+
+  // 返回 true 表示当前文字和模型对应的语音已经准备好。
+  async function synthesize() {
+    const id = currentId();
+    if (result?.id === id) return true;
+    const mine = ++seq;
+    const text = input.value.trim(), voice = voiceKey, g2p = g2pKey;
+    if (!text) {
+      setResult(null);
+      renderReading('');
+      perf.textContent = '';
+      return false;
+    }
+    try {
+      const reading = await toReading(text, g2p);
+      if (mine !== seq) return false;
+      renderReading(reading);
+      const out = await toPcm(reading, voice);
+      if (mine !== seq) return false;
+      if (!out) {
+        setResult(null);
+        perf.textContent = g2p === 'off' ? '没有识别出拼音，请按 zao3 shang4 hao3 这样的格式输入。' : '这段文字无法合成，请换一段试试。';
+        return false;
+      }
+      setResult({ id, pcm: out.pcm });
+      perf.textContent = `${(out.pcm.length / SR).toFixed(1)} 秒的语音，合成用了 ${Math.max(1, Math.round(out.ms))} 毫秒。`;
+      return true;
+    } catch (e) {
+      console.error(e);
+      if (mine === seq) {
+        setResult(null);
+        perf.textContent = ready ? '合成失败，请缩短文字或刷新页面后重试。' : '模型加载失败，请检查网络后刷新页面。';
+      }
+      return false;
+    }
+  }
+
+  function setResult(r) {
+    result = r;
+    dlBtn.disabled = !r;
+    seeds.layout(r?.pcm);
+  }
+
+  /* ---------- 拼音 ---------- */
+  const CONTOURS = {
+    1: 'M4 4H26',
+    2: 'M4 14Q17 12 26 3',
+    3: 'M4 10Q11 17 15 17T26 6',
+    4: 'M4 3Q14 6 26 17',
+    5: 'M15 11h.010',
+  };
+  const MARKS = { a: 'āáǎà', e: 'ēéěè', i: 'īíǐì', o: 'ōóǒò', u: 'ūúǔù', 'ü': 'ǖǘǚǜ' };
+
+  function toneMark(base, tone) {
+    const s = base.toLowerCase().replace(/v/g, 'ü');
+    if (tone === 5) return s;
+    let at = s.search(/[ae]/);
+    if (at < 0) at = s.indexOf('ou');
+    if (at < 0) at = Math.max(...[...'iouü'].map((c) => s.lastIndexOf(c)));
+    return at < 0 ? s : s.slice(0, at) + MARKS[s[at]][tone - 1] + s.slice(at + 1);
   }
 
   function renderReading(reading) {
-    readingOut.textContent = '';
-    const trimmed = (reading || '').trim();
-    if (!trimmed) {
-      const span = document.createElement('span');
-      span.className = 'reading-empty';
-      span.textContent = '输入文本后自动显示拼音';
-      readingOut.appendChild(span);
-      return;
-    }
-    const tokens = trimmed.split(/\s+/);
-    const frag = document.createDocumentFragment();
-    tokens.forEach((tok, idx) => {
-      if (idx > 0) frag.appendChild(document.createTextNode(' '));
-      if (/^[_.,;:!?…—-]+$/.test(tok)) {
-        const sep = document.createElement('span');
-        sep.className = 'syl-sep';
-        sep.textContent = tok;
-        frag.appendChild(sep);
-        return;
-      }
-      const m = tok.match(/^([A-Za-züÜvV]+)([1-5])$/);
+    const out = document.createDocumentFragment();
+    for (const tok of reading.trim().split(/\s+/).filter(Boolean)) {
+      const el = document.createElement('span');
+      const m = tok.match(/^([A-Za-zü]+)([1-5])$/);
       if (m) {
-        frag.appendChild(document.createTextNode(m[1]));
-        const tone = document.createElement('span');
-        tone.className = `t${m[2]}`;
-        tone.textContent = m[2];
-        frag.appendChild(tone);
+        el.className = 'syl';
+        el.innerHTML = `<svg viewBox="0 0 30 20" aria-hidden="true"><path d="${CONTOURS[m[2]]}"/></svg>`;
+        el.append(toneMark(m[1], +m[2]));
       } else {
-        frag.appendChild(document.createTextNode(tok));
+        el.className = 'pause';
       }
-    });
-    readingOut.appendChild(frag);
-  }
-
-  function previewG2p() {
-    if (!engineReady) return;
-    if (currentG2pKey !== 'off' && loadedG2pKey !== currentG2pKey) return;
-    const raw = inputText.value.trim();
-    if (!raw) {
-      renderReading('');
-      return;
+      out.append(el);
     }
-    renderReading(runG2p(raw));
+    $('readingOut').replaceChildren(out);
   }
 
-  function schedulePreview() {
-    if (previewTimer) clearTimeout(previewTimer);
-    previewTimer = setTimeout(previewG2p, 100);
-  }
+  /* ---------- 芝麻波形 ---------- */
+  const seeds = (() => {
+    const canvas = $('wave'), ctx = canvas.getContext('2d');
+    const MAX = 2044, BINS = 180;
+    const SHADES = ['#1C1712', '#261D15', '#33261A'], PLAYED = '#E9820C';
+    // R2 低差异序列让芝麻铺得均匀，不会成团。
+    const list = Array.from({ length: MAX }, (_, i) => ({
+      u: (0.5 + i * 0.7548776662) % 1, v: (0.5 + i * 0.5698402910) % 1,
+      x: 0, y: 0, fx: 0, fy: 0, tx: 0, ty: 0, pos: 0, angle: 0, shade: 0, on: false, was: false,
+    }));
+    let w = 0, h = 0, dpr = 1, size = 8, env = null, count = MAX, sprites = [];
+    let moveStart = 0, moving = false, raf = 0, progress = null;
 
-  function drawRoundRect(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, w * 0.5, h * 0.5);
-    if (typeof ctx.roundRect === 'function') {
-      ctx.beginPath();
-      ctx.roundRect(x, y, w, h, rad);
-      return;
+    function sprite(color) {
+      const c = document.createElement('canvas'), s = Math.ceil(size * dpr * 1.5);
+      c.width = c.height = s;
+      const g = c.getContext('2d');
+      g.translate(s / 2, s / 2);
+      g.scale(size * dpr / 24, size * dpr / 24);
+      const body = new Path2D('M0-12C3.500-9 6.800-2.500 6.800 3.500A6.800 8 0 0 1-6.800 3.500C-6.800-2.500-3.500-9 0-12Z');
+      g.fillStyle = color;
+      g.fill(body);
+      return c;
     }
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.lineTo(x + w - rad, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
-    ctx.lineTo(x + w, y + h - rad);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
-    ctx.lineTo(x + rad, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
-    ctx.lineTo(x, y + rad);
-    ctx.quadraticCurveTo(x, y, x + rad, y);
-    ctx.closePath();
-  }
 
-  function computeEnvelope(pcm, nBars) {
-    const vals = new Float32Array(nBars);
-    if (!pcm || pcm.length === 0) {
-      for (let i = 0; i < nBars; i++) {
-        const d = Math.abs(i - (nBars - 1) * 0.5) / (nBars * 0.5);
-        vals[i] = 0.08 + 0.13 * Math.max(0, 1 - d * d);
+    function envelope(pcm) {
+      const e = new Float32Array(BINS).fill(.05);
+      if (!pcm) return e;
+      const step = pcm.length / BINS;
+      let max = 1e-4;
+      for (let i = 0; i < BINS; i++) {
+        const a = Math.floor(i * step), b = Math.min(pcm.length, Math.floor((i + 1) * step));
+        let sum = 0;
+        for (let j = a; j < b; j++) sum += pcm[j] * pcm[j];
+        e[i] = Math.sqrt(sum / Math.max(1, b - a));
+        max = Math.max(max, e[i]);
       }
-      return vals;
-    }
-    const step = pcm.length / nBars;
-    let maxPk = 0.001;
-    for (let i = 0; i < nBars; i++) {
-      const s = Math.floor(i * step);
-      const e = Math.min(pcm.length, Math.max(s + 1, Math.floor((i + 1) * step)));
-      let pk = 0;
-      for (let j = s; j < e; j++) {
-        const a = Math.abs(pcm[j]);
-        if (a > pk) pk = a;
-      }
-      vals[i] = pk;
-      if (pk > maxPk) maxPk = pk;
-    }
-    for (let i = 0; i < nBars; i++) {
-      const norm = vals[i] / maxPk;
-      vals[i] = Math.max(0.06, Math.pow(norm, 0.72));
-    }
-    return vals;
-  }
-
-  let cachedEnvelope = computeEnvelope(null, N_BARS);
-
-  function drawScope(values, progress = -1, pulse = null) {
-    const dpr = window.devicePixelRatio || 1;
-    const w = canvas.clientWidth || 800;
-    const h = canvas.clientHeight || 108;
-    const targetW = Math.round(w * dpr);
-    const targetH = Math.round(h * dpr);
-    if (canvas.width !== targetW || canvas.height !== targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-    }
-    ctx2d.save();
-    ctx2d.scale(dpr, dpr);
-    ctx2d.clearRect(0, 0, w, h);
-
-    // Subtle center baseline
-    ctx2d.fillStyle = 'rgba(244, 239, 231, 0.08)';
-    ctx2d.fillRect(0, Math.round(h * 0.5) - 0.5, w, 1);
-
-    const n = values.length;
-    const gap = Math.max(2, Math.min(4, w / 220));
-    const bw = Math.max(2, (w - gap * (n - 1)) / n);
-    const totalW = n * bw + (n - 1) * gap;
-    const x0 = (w - totalW) * 0.5;
-    const cy = h * 0.5;
-    const maxHalf = h * 0.43;
-
-    const hasPcm = Boolean(lastPcm && lastPcm.length > 0);
-    const isPlaying = progress >= 0 && progress <= 1;
-
-    for (let i = 0; i < n; i++) {
-      let amp = values[i];
-      if (pulse && isPlaying) {
-        amp = Math.max(0.06, Math.min(1, amp * (0.78 + 0.42 * pulse[i])));
-      }
-      const bh = Math.max(3, amp * maxHalf * 2);
-      const x = x0 + i * (bw + gap);
-      const y = cy - bh * 0.5;
-      const frac = i / Math.max(1, n - 1);
-
-      if (isPlaying) {
-        ctx2d.fillStyle = frac <= progress ? '#E89242' : 'rgba(239, 234, 224, 0.28)';
-      } else if (hasPcm) {
-        ctx2d.fillStyle = 'rgba(239, 234, 224, 0.54)';
-      } else {
-        ctx2d.fillStyle = 'rgba(239, 234, 224, 0.20)';
-      }
-      drawRoundRect(ctx2d, x, y, bw, bh, bw * 0.5);
-      ctx2d.fill();
+      return e.map((v) => .035 + .965 * Math.pow(v / max, .8));
     }
 
-    if (isPlaying) {
-      const px = x0 + progress * totalW;
-      ctx2d.fillStyle = '#FAF7F2';
-      drawRoundRect(ctx2d, px - 1, 6, 2, h - 12, 1);
-      ctx2d.fill();
-    }
+    const inset = () => 10;
 
-    ctx2d.restore();
-  }
-
-  function drawIdleScope() {
-    canvas.classList.toggle('replayable', Boolean(lastPcm && lastPcm.length > 0));
-    drawScope(cachedEnvelope, -1, null);
-  }
-
-  function stopPlayback() {
-    if (rafId) {
-      cancelAnimationFrame(rafId);
-      rafId = 0;
-    }
-    if (activeSrc) {
-      try { activeSrc.stop(); } catch (_) {}
-      activeSrc.disconnect();
-      activeSrc = null;
-    }
-    stopBtn.disabled = true;
-    drawIdleScope();
-  }
-
-  function playPcm(pcm) {
-    stopPlayback();
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!audioCtx) audioCtx = new AudioCtx();
-    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-
-    const buf = audioCtx.createBuffer(1, pcm.length, SR);
-    buf.getChannelData(0).set(pcm);
-
-    analyser = audioCtx.createAnalyser();
-    analyser.fftSize = 256;
-    const td = new Float32Array(analyser.fftSize);
-
-    const src = audioCtx.createBufferSource();
-    src.buffer = buf;
-    src.connect(analyser);
-    analyser.connect(audioCtx.destination);
-    activeSrc = src;
-    playStartTime = audioCtx.currentTime;
-    playDuration = Math.max(0.01, pcm.length / SR);
-    stopBtn.disabled = false;
-
-    const pulse = new Float32Array(N_BARS);
-    const loop = () => {
-      if (!activeSrc) return;
-      const elapsed = Math.max(0, audioCtx.currentTime - playStartTime);
-      const progress = Math.min(1, elapsed / playDuration);
-      analyser.getFloatTimeDomainData(td);
-      let rms = 0;
-      for (let i = 0; i < td.length; i++) rms += td[i] * td[i];
-      rms = Math.sqrt(rms / td.length);
-      const level = Math.min(1, rms * 3.8);
-      for (let i = 0; i < N_BARS; i++) {
-        const tap = Math.abs(td[(i * 3) % td.length]) * 2.0;
-        const target = Math.min(1, level * 0.65 + tap * 0.45);
-        pulse[i] = pulse[i] * 0.5 + target * 0.5;
-      }
-      drawScope(cachedEnvelope, progress, pulse);
-      rafId = requestAnimationFrame(loop);
-    };
-    rafId = requestAnimationFrame(loop);
-
-    src.onended = () => {
-      if (activeSrc === src) {
-        activeSrc = null;
-        if (rafId) {
-          cancelAnimationFrame(rafId);
-          rafId = 0;
+    // 间距松弛：把靠得太近的芝麻互相推开，但不推出波形轮廓。
+    function relax(pad, span, mid, half) {
+      const gap = size * .92, cols = Math.ceil(w / gap) + 1;
+      for (let round = 0; round < 10; round++) {
+        const grid = new Map();
+        for (let i = 0; i < count; i++) {
+          const s = list[i], k = Math.floor(s.ty / gap) * cols + Math.floor(s.tx / gap);
+          if (grid.has(k)) grid.get(k).push(i); else grid.set(k, [i]);
         }
-        stopBtn.disabled = true;
-        drawIdleScope();
+        for (const [k, cell] of grid) for (const dk of [0, 1, cols - 1, cols, cols + 1]) {
+          const other = grid.get(k + dk);
+          if (!other) continue;
+          for (const i of cell) for (const j of other) {
+            if (dk === 0 && j <= i) continue;
+            const a = list[i], b = list[j], dx = b.tx - a.tx, dy = b.ty - a.ty, d = Math.hypot(dx, dy) || .01;
+            if (d >= gap) continue;
+            const push = (gap - d) / d * .4;
+            a.tx -= dx * push; a.ty -= dy * push;
+            b.tx += dx * push; b.ty += dy * push;
+          }
+        }
+        for (let i = 0; i < count; i++) {
+          const s = list[i];
+          s.tx = Math.max(pad, Math.min(pad + span, s.tx));
+          const reach = env[Math.min(BINS - 1, Math.floor((s.tx - pad) / span * BINS))] * half;
+          s.ty = Math.max(mid - reach, Math.min(mid + reach, s.ty));
+        }
       }
+    }
+
+    // 按波形面积分配芝麻：横向取面积的分位点，纵向在该处的振幅内均匀分布。
+    function place(animate) {
+      if (!w) return;
+      const cum = new Float32Array(BINS + 1);
+      for (let i = 0; i < BINS; i++) cum[i + 1] = cum[i] + env[i];
+      const pad = inset(), span = w - pad * 2, half = h / 2 - 16;
+      // 大小按“2,044 粒正好铺满波形”来定，换成小模型时芝麻不会变大，只会变少。
+      size = Math.max(5, Math.min(16, Math.sqrt(cum[BINS] / BINS * span * half * 2 / MAX) * 1.12));
+      sprites = [...SHADES.map((c) => sprite(c)), sprite(PLAYED)];
+      list.forEach((s, i) => {
+        s.on = i < count;
+        s.fx = s.x; s.fy = s.y;
+        if (s.on) {
+          const target = s.u * cum[BINS];
+          let lo = 0, hi = BINS;
+          while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (cum[mid] <= target) lo = mid; else hi = mid; }
+          s.tx = pad + (lo + (target - cum[lo]) / env[lo]) / BINS * span;
+          s.ty = h / 2 + (s.v * 2 - 1) * env[lo] * half;
+        } else {
+          s.tx = s.x;
+          s.ty = h + size * 2 + s.v * h * .4;
+        }
+      });
+      relax(pad, span, h / 2, half);
+      for (const s of list) {
+        if (s.on) {
+          s.pos = (s.tx - pad) / span;
+          if (!s.was) { s.fx = s.tx; s.fy = -size * 2 - s.v * h * .4; }
+        }
+        s.was = s.on;
+      }
+      moving = animate && !reduced.matches;
+      moveStart = performance.now();
+      if (!moving) for (const s of list) { s.x = s.tx; s.y = s.ty; }
+      request();
+    }
+
+    function draw(now) {
+      raf = 0;
+      if (moving) {
+        let busy = false;
+        for (const s of list) {
+          const t = Math.min(1, Math.max(0, (now - moveStart - s.u * 180) / 520));
+          const k = 1 - Math.pow(1 - t, 3);
+          s.x = s.fx + (s.tx - s.fx) * k;
+          s.y = s.fy + (s.ty - s.fy) * k;
+          if (t < 1) busy = true;
+        }
+        moving = busy;
+      }
+      const p = progress ? progress() : null;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const s of list) {
+        if (s.y > h + size || s.y < -size) continue;
+        let y = s.y, turn = 0;
+        const played = p !== null && s.pos <= p;
+        if (played && !reduced.matches) {
+          const d = (p - s.pos) / .07;
+          if (d < 1) { const k = Math.sin(d * Math.PI); y += (s.v < .5 ? -1 : 1) * k * size * 1.8; turn = k * .9; }
+        }
+        const img = sprites[played ? SHADES.length : s.shade];
+        const a = s.angle + turn, cos = Math.cos(a), sin = Math.sin(a);
+        ctx.setTransform(cos, sin, -sin, cos, s.x * dpr, y * dpr);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      }
+      if (moving || progress) request();
+    }
+    const request = () => { if (!raf) raf = requestAnimationFrame(draw); };
+
+    function resize() {
+      const nw = canvas.clientWidth, nh = canvas.clientHeight;
+      if (!nw || !nh) return;
+      w = nw; h = nh;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      place(false);
+    }
+
+    env = envelope(null);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+
+    return {
+      layout(pcm) { env = envelope(pcm); place(true); },
+      // 每粒芝麻的角度和深浅取自对应字节的值。
+      setBytes(bytes) {
+        count = Math.min(MAX, bytes.length);
+        for (let i = 0; i < count; i++) {
+          list[i].angle = bytes[i] / 256 * Math.PI * 2;
+          list[i].shade = bytes[i] % SHADES.length;
+        }
+        $('seedCount').textContent = bytes.length.toLocaleString('en-US');
+        place(true);
+      },
+      follow(fn) { progress = fn; request(); },
+      fraction(clientX) {
+        const pad = inset();
+        return Math.max(0, Math.min(.98, (clientX - canvas.getBoundingClientRect().left - pad) / (w - pad * 2)));
+      },
+      canvas,
     };
-    src.start();
+  })();
+
+  /* ---------- 页头字标 ---------- */
+  const logo = (() => {
+    const canvas = $('logo'), box = $('word'), ctx = canvas.getContext('2d');
+    const TOTAL = 2044, LANES = 6, LANE = 2.05;
+    // 每个字画在 100×100 的格子里，一条路径就是一笔。
+    const ZHI = ['M7 21H93', 'M32 7V36', 'M68 7V36', 'M47 39L54 49', 'M17 57H80', 'M80 58Q62 76 24 88', 'M10 73Q24 91 48 92H94'];
+    const MA = ['M50 3L55 13', 'M13 19H95', 'M15 19V52Q15 78 5 94', 'M24 43H54', 'M40 29V95', 'M38 46Q34 62 24 74', 'M43 47Q47 57 55 64', 'M61 43H95', 'M78 29V95', 'M76 46Q72 62 61 74', 'M81 47Q86 62 97 73'];
+
+    function sample(strokes, step) {
+      const pts = [];
+      for (const { path, len, char } of strokes) {
+        for (let lane = 0; lane < LANES; lane++) {
+          const off = (lane - (LANES - 1) / 2) * LANE;
+          // 两端收成圆头，相邻两排错开半粒。
+          const cap = Math.sqrt(Math.max(0, (LANES * LANE / 2) ** 2 - off * off)) - LANE;
+          for (let d = -cap + (lane % 2) * step / 2; d <= len + cap; d += step) {
+            const at = Math.max(0, Math.min(len, d));
+            const a = path.getPointAtLength(Math.max(0, at - 1)), b = path.getPointAtLength(Math.min(len, at + 1));
+            const p = path.getPointAtLength(at), n = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+            const cx = (b.x - a.x) / n, cy = (b.y - a.y) / n;
+            const x = p.x + cx * (d - at) - cy * off, y = p.y + cy * (d - at) + cx * off;
+            if (pts.some((q) => q.char === char && (q.x - x) ** 2 + (q.y - y) ** 2 < 2.3)) continue;
+            pts.push({ char, x, y, a: Math.atan2(cy, cx) + Math.PI / 2 });
+          }
+        }
+      }
+      return pts;
+    }
+
+    const strokes = [ZHI, MA].flatMap((list, char) => list.map((d) => {
+      const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+      path.setAttribute('d', d);
+      return { path, char, len: path.getTotalLength() };
+    }));
+    // 这个间距会排出略多于 2,044 粒，多出的几粒均匀去掉。改动笔画后要重新调整。
+    const all = sample(strokes, 2.37), extra = all.length - TOTAL;
+    const list = all.filter((_, i) => extra <= 0 || Math.floor(i * extra / all.length) === Math.floor((i + 1) * extra / all.length));
+    list.forEach((s, i) => {
+      s.r = (i * 0.7548776662) % 1;
+      s.q = (i * 0.5698402910) % 1;
+      s.a += (s.r - .5) * 1.5 + (s.q < .5 ? Math.PI : 0);
+      s.x += (s.q - .5) * .5;
+      s.y += (s.r - .5) * .5;
+      s.dx = s.dy = s.vx = s.vy = 0;
+      s.hop = null;
+    });
+
+    const body = new Path2D('M0-12C3.500-9 6.800-2.500 6.800 3.500A6.800 8 0 0 1-6.800 3.500C-6.800-2.500-3.500-9 0-12Z');
+    let w = 0, h = 0, dpr = 1, unit = 1, img = null, raf = 0, last = 0, born = 0, visible = true;
+    const mouse = { x: -1e4, y: -1e4 };
+
+    function resize() {
+      if (!canvas.clientWidth) return;
+      const outer = canvas.getBoundingClientRect(), r = box.getBoundingClientRect();
+      w = outer.width; h = outer.height;
+      dpr = Math.min(2, devicePixelRatio || 1);
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+      // 哪种排法字更大就用哪种。
+      const GAP = 10, row = Math.min(r.width / (200 + GAP), r.height / 100), col = Math.min(r.width / 100, r.height / (200 + GAP));
+      const down = col > row;
+      unit = Math.max(row, col);
+      const left = r.left - outer.left + (r.width - unit * (down ? 100 : 200 + GAP)) / 2;
+      const top = r.top - outer.top + (r.height - unit * (down ? 200 + GAP : 100)) / 2;
+      for (const s of list) {
+        s.hx = left + (s.x + (down ? 0 : s.char * (100 + GAP))) * unit;
+        s.hy = top + (s.y + (down ? s.char * (100 + GAP) : 0)) * unit;
+      }
+      const size = unit * 2.15 * dpr;
+      img = document.createElement('canvas');
+      img.width = img.height = Math.ceil(size * 1.3);
+      const g = img.getContext('2d');
+      g.translate(img.width / 2, img.height / 2);
+      g.scale(size / 24, size / 24);
+      g.fillStyle = '#201D1A';
+      g.fill(body);
+      request();
+    }
+
+    // 颠芝麻：每粒按抛物线飞起、翻滚，落回原位后再小跳一下。长度以格子为单位，时间以秒为单位。
+    const GRAVITY = 480;
+    const airtime = (height) => 2 * Math.sqrt(2 * height / GRAVITY);
+
+    function hopAt(s, now) {
+      const { t0, height, turns, drift } = s.hop, t = (now - t0) / 1000;
+      if (t <= 0) return { x: 0, y: 0, turn: 0 };
+      const up = airtime(height), small = airtime(height * .1);
+      if (t < up) return { x: drift * Math.sin(t / up * Math.PI), y: -GRAVITY * t * (up - t) / 2, turn: turns * 2 * Math.PI * t / up };
+      if (t < up + small) return { x: 0, y: -GRAVITY * (t - up) * (up + small - t) / 2, turn: 0 };
+      return null;
+    }
+
+    // 让第 char 个字在 at 时刻（performance.now 的时间）被颠起来。
+    function toss(char, at) {
+      if (reduced.matches) return;
+      const now = performance.now();
+      for (const s of list) {
+        // 还在空中的继续飞完，只颠已经落下的。
+        if (s.char !== char || (s.hop && hopAt(s, now))) continue;
+        const a = Math.random(), b = Math.random();
+        s.hop = {
+          t0: at + Math.abs(s.x - 50) * 1.3 + b * 45,
+          height: 8 + 28 * a * a + s.y * .06,
+          turns: (b < .5 ? -1 : 1) * (a > .5 ? 2 : 1),
+          drift: (s.x - 50) * .1 + (b - .5) * 8,
+        };
+      }
+      request();
+    }
+
+    function draw(now) {
+      raf = 0;
+      born ||= reduced.matches ? -1e6 : now;
+      const dt = Math.min(2, (now - last) / 16.7 || 1);
+      last = now;
+      const reach = unit * 13;
+      const damp = Math.pow(.84, dt);
+      let busy = false;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      for (const s of list) {
+        const mx = s.hx + s.dx - mouse.x, my = s.hy + s.dy - mouse.y, d = Math.hypot(mx, my);
+        if (d < reach && !reduced.matches) {
+          const f = (1 - d / reach) * unit * .55 * dt;
+          s.vx += mx / (d || 1) * f;
+          s.vy += my / (d || 1) * f;
+        }
+        s.vx = (s.vx - s.dx * .07 * dt) * damp;
+        s.vy = (s.vy - s.dy * .07 * dt) * damp;
+        s.dx += s.vx * dt;
+        s.dy += s.vy * dt;
+        if (Math.abs(s.vx) + Math.abs(s.vy) + Math.abs(s.dx) + Math.abs(s.dy) > .05) busy = true;
+        // 入场：芝麻从上方撒下来，落到各自的位置。
+        const t = Math.min(1, Math.max(0, (now - born - s.q * 420 - s.char * 160) / 620));
+        if (t < 1) busy = true;
+        const k = Math.pow(1 - t, 3);
+        const hop = s.hop && hopAt(s, now);
+        if (hop) busy = true; else s.hop = null;
+        const x = s.hx + s.dx + (s.r - .5) * unit * 60 * k + (hop ? hop.x * unit : 0);
+        const y = s.hy + s.dy - (s.hy + unit * 8) * k + (hop ? hop.y * unit : 0);
+        const a = s.a + k * 5 + (s.dx + s.dy) * .03 + (hop ? hop.turn : 0), c = Math.cos(a), n = Math.sin(a);
+        // 翻滚时芝麻会侧过身，看起来变窄。
+        const thin = hop ? .5 + .5 * Math.abs(Math.cos(hop.turn * 1.5)) : 1;
+        ctx.setTransform(c * thin, n * thin, -n, c, x * dpr, y * dpr);
+        ctx.drawImage(img, -img.width / 2, -img.height / 2);
+      }
+      if (busy) request();
+    }
+    const request = () => { if (!raf && visible && img) raf = requestAnimationFrame(draw); };
+
+    const hero = $('hero');
+    hero.addEventListener('pointermove', (e) => {
+      const r = canvas.getBoundingClientRect();
+      mouse.x = e.clientX - r.left; mouse.y = e.clientY - r.top;
+      request();
+    });
+    for (const type of ['pointerleave', 'pointercancel']) hero.addEventListener(type, () => { mouse.x = mouse.y = -1e4; request(); });
+    new ResizeObserver(resize).observe(box);
+    new IntersectionObserver(([e]) => { visible = e.isIntersecting; request(); }).observe(hero);
+    new IntersectionObserver(([e]) => {
+      $('top').classList.toggle('solid', !e.isIntersecting);
+      document.querySelector('meta[name="theme-color"]').content = e.isIntersecting ? '#F5B324' : '#FFFFFF';
+    }, { rootMargin: '-64px 0px 0px' }).observe(hero);
+
+    return { toss };
+  })();
+
+  /* ---------- 播放 ---------- */
+  let audio = null, source = null;
+
+  function stop() {
+    if (source) {
+      source.onended = null;
+      source.stop();
+      source.disconnect();
+      source = null;
+    }
+    seeds.follow(null);
+    speakBtn.classList.remove('playing');
+    $('speakLabel').textContent = '播放';
   }
 
-  function encodeWav(pcm) {
-    const dataLen = pcm.length * 2;
-    const ab = new ArrayBuffer(44 + dataLen);
-    const dv = new DataView(ab);
-    const ws = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
-    ws(0, 'RIFF'); dv.setUint32(4, 36 + dataLen, true); ws(8, 'WAVEfmt ');
+  function openAudio() {
+    audio ??= new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR });
+    if (audio.state !== 'running') audio.resume().catch(() => {});
+  }
+
+  function startSource(pcm, from = 0) {
+    const buf = audio.createBuffer(1, pcm.length, SR);
+    buf.copyToChannel(pcm, 0);
+    source = audio.createBufferSource();
+    source.buffer = buf;
+    source.connect(audio.destination);
+    source.onended = stop;
+    const start = audio.currentTime - from * buf.duration;
+    source.start(0, from * buf.duration);
+    return { start, duration: buf.duration };
+  }
+
+  // 找出两个字各自开口的时刻（秒）：第一个是声音刚起来的地方，第二个是中段最安静的地方。
+  function twoOnsets(pcm) {
+    const BIN = SR / 100, env = [];
+    for (let i = 0; i + BIN <= pcm.length; i += BIN) {
+      let sum = 0;
+      for (let j = i; j < i + BIN; j++) sum += pcm[j] * pcm[j];
+      env.push(Math.sqrt(sum / BIN));
+    }
+    const floor = Math.max(...env) * .12;
+    const first = env.findIndex((v) => v > floor), last = env.findLastIndex((v) => v > floor);
+    let second = Math.round(first + (last - first) * .3);
+    for (let i = second; i < first + (last - first) * .7; i++) if (env[i] < env[second]) second = i;
+    return [first / 100, second / 100];
+  }
+
+  // 念出“芝麻”，念到哪个字就把哪个字的芝麻颠起来。
+  let nameSeq = 0;
+  async function sayName() {
+    stop();
+    openAudio();
+    const mine = ++nameSeq;
+    try {
+      const out = await toPcm(await toReading('芝麻', '10kb'), voiceKey);
+      if (!out || mine !== nameSeq) return;
+      stop();
+      const { start } = startSource(out.pcm);
+      const lag = audio.outputLatency || 0, now = performance.now();
+      twoOnsets(out.pcm).forEach((at, char) => logo.toss(char, now + (start + at + lag - audio.currentTime) * 1000));
+    } catch (e) { console.error(e); }
+  }
+
+  async function play(from = 0) {
+    nameSeq++;
+    stop();
+    openAudio(); // 必须在点击事件里同步调用，否则 Safari 不允许出声
+    if (!await synthesize()) return;
+    stop();
+    const { pcm } = result;
+    const { start, duration } = startSource(pcm, from);
+    seeds.follow(() => Math.min(1, (audio.currentTime - start) / duration));
+    speakBtn.classList.add('playing');
+    $('speakLabel').textContent = '停止';
+  }
+
+  function wav(pcm) {
+    const dv = new DataView(new ArrayBuffer(44 + pcm.length * 2));
+    const str = (o, s) => [...s].forEach((c, i) => dv.setUint8(o + i, c.charCodeAt(0)));
+    str(0, 'RIFF'); dv.setUint32(4, 36 + pcm.length * 2, true); str(8, 'WAVEfmt ');
     dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
     dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true);
     dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
-    ws(36, 'data'); dv.setUint32(40, dataLen, true);
-    for (let i = 0; i < pcm.length; i++) {
-      const v = Math.max(-1, Math.min(1, pcm[i]));
-      dv.setInt16(44 + i * 2, Math.round(v * 32767), true);
-    }
-    return new Blob([ab], { type: 'audio/wav' });
+    str(36, 'data'); dv.setUint32(40, pcm.length * 2, true);
+    pcm.forEach((v, i) => dv.setInt16(44 + i * 2, Math.round(Math.max(-1, Math.min(1, v)) * 32767), true));
+    return new Blob([dv], { type: 'audio/wav' });
   }
 
-  async function selectVoice(key) {
-    if (!VOICE_META[key]) return;
-    currentVoiceKey = key;
-    syncSelectionUI();
-    if (!engineReady) return;
+  /* ---------- 体积 ---------- */
+  function renderScale() {
+    const box = $('scale'), area = box.clientWidth * box.clientHeight;
+    $('specks').innerHTML = Object.values(VOICES).map(({ bytes, name }) => {
+      const side = Math.sqrt(area * bytes / WHOLE_BYTES).toFixed(2);
+      return `<li><i style="width:${side}px;height:${side}px"></i><b>${bytes.toLocaleString('en-US')} B</b><span>芝麻（${name}）</span></li>`;
+    }).join('');
+  }
+
+  $('bars').innerHTML = RIVALS.map(([name, mb, size]) =>
+    `<li>${name}<div><i style="width:calc((100% - 72px) * ${(mb / RIVALS[0][1]).toFixed(4)})"></i><b>${size}</b></div></li>`).join('')
+    + `<li class="ours">芝麻 TTS<div><svg viewBox="0 0 15 20" aria-hidden="true"><path d="${SEED}" fill="currentColor"/></svg><b>2,044 B</b></div></li>`;
+
+
+  /* ---------- 模型字符串 ---------- */
+  async function showModelText() {
+    const key = document.querySelector('input[name="text"]:checked').value;
     try {
-      setStatus('切换模型中…');
-      const ok = await loadVoiceModel(key);
-      if (ok && currentVoiceKey === key) setStatus('浏览器离线就绪', 'ready');
+      const bytes = await fetchBytes(VOICES[key].url);
+      if (!document.querySelector(`input[name="text"][value="${key}"]`).checked) return;
+      const text = btoa(String.fromCharCode(...bytes));
+      $('modelText').textContent = text;
+      $('modelText').scrollTop = 0;
+      $('textInfo').textContent = `${bytes.length.toLocaleString('en-US')} 字节的完整模型，用 Base64 写出来就是下面这 ${text.length.toLocaleString('en-US')} 个字符。`;
     } catch (e) {
       console.error(e);
-      setStatus('切换声学模型失败', 'err');
+      $('textInfo').textContent = '模型加载失败，请检查网络后刷新页面。';
     }
   }
+  $('textGroup').addEventListener('change', showModelText);
+  showModelText();
 
-  async function selectG2p(key) {
-    if (key !== 'off' && !G2P_META[key]) return;
-    currentG2pKey = key;
-    syncSelectionUI();
-    if (!engineReady) return;
+  let copyTimer = 0;
+  $('copyBtn').addEventListener('click', async () => {
+    let label = '已复制';
     try {
-      if (key !== 'off') setStatus('切换模型中…');
-      const ok = await loadG2pModel(key);
-      if (ok && currentG2pKey === key) {
-        setStatus('浏览器离线就绪', 'ready');
-        previewG2p();
-      }
-    } catch (e) {
-      console.error(e);
-      setStatus('切换 G2P 失败', 'err');
+      await navigator.clipboard.writeText($('modelText').textContent);
+    } catch (_) {
+      getSelection().selectAllChildren($('modelText')); // 浏览器不允许写剪贴板时，选中全文让用户自己复制
+      label = '已选中';
     }
+    $('copyBtn').textContent = label;
+    clearTimeout(copyTimer);
+    copyTimer = setTimeout(() => { $('copyBtn').textContent = '复制'; }, 1500);
+  });
+
+  /* ---------- 交互 ---------- */
+  function fitInput() {
+    input.style.height = 'auto';
+    const full = input.scrollHeight;
+    input.style.height = `${full}px`;
+    input.style.overflowY = input.clientHeight < full - 1 ? 'auto' : 'hidden';
+    for (const b of $('samples').children) b.setAttribute('aria-pressed', String(b.dataset.text === input.value.trim()));
   }
 
-  async function synthesizeAndPlay() {
-    const raw = inputText.value.trim();
-    if (!raw || !engineReady) return;
+  function setText(text) {
+    input.value = text;
+    fitInput();
+  }
+
+  function setG2p(key) {
+    g2pKey = key;
+    document.querySelector(`input[name="g2p"][value="${key}"]`).checked = true;
+    input.placeholder = key === 'off' ? '例如 zao3 shang4 hao3' : '输入想听的中文';
+  }
+
+  $('samples').innerHTML = SAMPLES.map(([name, text]) => `<button type="button" data-text="${text}">${name}</button>`).join('');
+  $('samples').addEventListener('click', (e) => {
+    const b = e.target.closest('button');
+    if (!b) return;
+    if (g2pKey === 'off') setG2p('10kb');
+    hanziBackup = null;
+    setText(b.dataset.text);
+    if (ready) play();
+  });
+
+  let timer = 0;
+  input.addEventListener('input', () => {
+    fitInput();
+    stop();
+    clearTimeout(timer);
+    timer = setTimeout(() => { if (ready) synthesize(); }, 180);
+  });
+  input.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && ready) { e.preventDefault(); play(); }
+  });
+
+  $('nameBtn').addEventListener('click', sayName);
+  speakBtn.addEventListener('click', () => (source ? stop() : play()));
+  seeds.canvas.addEventListener('click', (e) => { if (result) play(seeds.fraction(e.clientX)); });
+
+  $('voiceGroup').addEventListener('change', async (e) => {
+    const key = voiceKey = e.target.value;
+    stop();
+    if (!ready) return;
+    openAudio();
     try {
-      if (loadedVoiceKey !== currentVoiceKey) {
-        setStatus('切换模型中…');
-        const ok = await loadVoiceModel(currentVoiceKey);
-        if (!ok) return;
-        setStatus('浏览器离线就绪', 'ready');
-      }
-      if (loadedG2pKey !== currentG2pKey) {
-        setStatus('切换模型中…');
-        const ok = await loadG2pModel(currentG2pKey);
-        if (!ok) return;
-        setStatus('浏览器离线就绪', 'ready');
-      }
-    } catch (e) {
-      console.error(e);
-      setStatus('模型加载失败', 'err');
-      return;
+      const bytes = await fetchBytes(VOICES[key].url);
+      if (key !== voiceKey) return;
+      seeds.setBytes(bytes);
+    } catch (_) { /* play() 会给出加载失败的提示 */ }
+    play();
+  });
+
+  // 切到拼音输入时，把当前文字换成对应的拼音；没有改动就切回来时恢复原文。
+  $('g2pGroup').addEventListener('change', async (e) => {
+    const prev = g2pKey, key = e.target.value;
+    stop();
+    setG2p(key);
+    const text = input.value.trim();
+    if (key === 'off' && HANZI.test(text)) {
+      try {
+        const reading = (await toReading(text, prev)).trim();
+        if (g2pKey !== 'off' || input.value.trim() !== text) return;
+        hanziBackup = { text, reading };
+        setText(reading);
+      } catch (err) { console.error(err); }
+    } else if (key !== 'off' && prev === 'off' && hanziBackup?.reading === text) {
+      setText(hanziBackup.text);
+      hanziBackup = null;
     }
-
-    const t0 = performance.now();
-    const reading = runG2p(raw);
-    const t1 = performance.now();
-    renderReading(reading);
-    const pcm = runTts(reading);
-    const t2 = performance.now();
-    if (!pcm || pcm.length === 0) {
-      perfText.textContent = '合成失败，请检查输入文本或拼音格式。';
-      return;
-    }
-
-    lastPcm = pcm;
-    cachedEnvelope = computeEnvelope(pcm, N_BARS);
-    dlBtn.disabled = false;
-
-    const durSec = pcm.length / SR;
-    const totalMs = Math.max(0.1, t2 - t0);
-    const g2pMs = t1 - t0;
-    const ttsMs = t2 - t1;
-    const rtSpeed = Math.round((durSec * 1000) / totalMs);
-    const g2pLabel = g2pMs < 0.05 ? '&lt; 0.1' : g2pMs.toFixed(1);
-    if (currentG2pKey === 'off') {
-      perfText.innerHTML =
-        `合成 <strong>${ttsMs.toFixed(0)} 毫秒</strong> · 音频 <strong>${durSec.toFixed(2)} 秒</strong> <span class="nowrap">（<span class="hl">${rtSpeed}</span> 倍实时速度）</span>`;
-    } else {
-      perfText.innerHTML =
-        `拼音 <strong>${g2pLabel} 毫秒</strong> · 合成 <strong>${ttsMs.toFixed(0)} 毫秒</strong> · 音频 <strong>${durSec.toFixed(2)} 秒</strong> <span class="nowrap">（<span class="hl">${rtSpeed}</span> 倍实时速度）</span>`;
-    }
-    playPcm(pcm);
-  }
-
-  function syncPresetHighlight() {
-    const val = inputText.value.trim();
-    document.querySelectorAll('#presets .chip').forEach((chip) => {
-      chip.classList.toggle('active', (chip.dataset.text || '') === val);
-    });
-  }
-
-  async function init() {
-    updateCompareBars();
-    drawIdleScope();
-    try {
-      await Promise.all([
-        loadVoiceModel(currentVoiceKey),
-        loadG2pModel(currentG2pKey),
-      ]);
-      engineReady = true;
-      speakBtn.disabled = false;
-      setStatus('浏览器离线就绪', 'ready');
-      previewG2p();
-      refreshModelHeads();
-    } catch (e) {
-      console.error(e);
-      setStatus('加载失败', 'err');
-      readingOut.innerHTML = '<span class="reading-empty">引擎或模型加载失败，请通过 HTTP 服务访问本页面。</span>';
-    }
-  }
-
-  // Events
-  document.querySelectorAll('#tierGroup .tier-card').forEach((btn) => {
-    btn.addEventListener('click', () => selectVoice(btn.dataset.voice));
+    if (ready) synthesize();
   });
 
-  document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((btn) => {
-    btn.addEventListener('click', () => selectVoice(btn.dataset.voice));
-  });
-
-  document.querySelectorAll('#g2pGroup .seg-btn').forEach((btn) => {
-    btn.addEventListener('click', () => selectG2p(btn.dataset.g2p));
-  });
-
-  document.querySelectorAll('#presets .chip').forEach((chip) => {
-    chip.addEventListener('click', () => {
-      inputText.value = chip.dataset.text || '';
-      syncPresetHighlight();
-      previewG2p();
-      if (engineReady) synthesizeAndPlay();
-    });
-  });
-
-  inputText.addEventListener('input', () => {
-    syncPresetHighlight();
-    schedulePreview();
-  });
-
-  inputText.addEventListener('keydown', (e) => {
-    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && engineReady) {
-      e.preventDefault();
-      synthesizeAndPlay();
-    }
-  });
-
-  speakBtn.addEventListener('click', synthesizeAndPlay);
-  stopBtn.addEventListener('click', stopPlayback);
-
-  dlBtn.addEventListener('click', () => {
-    if (!lastPcm) return;
-    const blob = encodeWav(lastPcm);
+  dlBtn.addEventListener('click', async () => {
+    if (!await synthesize()) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `zhima-tts-${currentVoiceKey}.wav`;
+    a.href = URL.createObjectURL(wav(result.pcm));
+    a.download = `zhima-tts-${voiceKey}.wav`;
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 1500);
   });
 
-  canvas.addEventListener('click', () => {
-    if (lastPcm && lastPcm.length > 0) playPcm(lastPcm);
-  });
+  const scaleObserver = new ResizeObserver(renderScale);
+  scaleObserver.observe($('scale'));
+  let lastWidth = innerWidth;
+  addEventListener('resize', () => { if (innerWidth !== lastWidth) { lastWidth = innerWidth; fitInput(); } });
 
-  window.addEventListener('resize', drawIdleScope);
-
-  init();
+  (async () => {
+    // 浏览器刷新后可能保留表单状态，以页面上实际选中的为准。
+    voiceKey = document.querySelector('input[name="voice"]:checked').value;
+    setG2p(document.querySelector('input[name="g2p"]:checked').value);
+    fitInput();
+    try {
+      seeds.setBytes(await fetchBytes(VOICES[voiceKey].url));
+      await Promise.all([getInstance(VOICES[voiceKey].wasm), getInstance(G2P_WASM)]);
+      ready = true;
+      speakBtn.disabled = $('nameBtn').disabled = false;
+      synthesize();
+      // 其余模型加起来只有几 KB，提前取好，切换时不用等。
+      for (const v of Object.values(VOICES)) fetchBytes(v.url).catch(() => {});
+    } catch (e) {
+      console.error(e);
+      perf.textContent = '模型加载失败，请检查网络后刷新页面。';
+    }
+  })();
 })();
 </script>
 </body>
