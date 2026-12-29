@@ -47,6 +47,8 @@
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   input[type="radio"] { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
   input:focus-visible + span { outline: 2px solid var(--ink); outline-offset: 2px; }
+  /* 数字后面的单位 */
+  em { margin-left: .2em; font: 500 .68em/1 var(--sans); }
   fieldset { border: 0; margin: 0; padding: 0; }
 
   html { scroll-behavior: smooth; scroll-padding-top: 92px; }
@@ -166,27 +168,29 @@
   .code { margin-top: 72px; padding: 32px 36px 36px; border-radius: 14px; background: var(--ink); color: #FFFFFF; }
   .code p { margin-top: 8px; color: #CFC8BD; }
   .code .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 22px; }
-  .code fieldset { display: flex; gap: 6px; }
-  #formatGroup { margin-left: auto; }
+  .code fieldset { position: relative; display: flex; gap: 6px; }
+  .code .thumb { position: absolute; top: 0; left: 0; height: 40px; border-radius: 9px; background: var(--gold); transition: transform .35s cubic-bezier(.22, 1, .36, 1), width .35s cubic-bezier(.22, 1, .36, 1); }
+  #formatGroup { margin-left: auto; gap: 0; border-radius: 9px; background: #35312C; }
+  #formatGroup .thumb { background: #5A544C; }
   #formatGroup span { font-family: var(--sans); font-size: 15px; font-weight: 500; }
-  #formatGroup input:checked + span { background: #4A453F; color: #FFFFFF; }
+  #formatGroup input:checked + span { color: #FFFFFF; }
+  #formatGroup label:hover span { background: none; color: #FFFFFF; }
   .code label { position: relative; }
-  .code label span { display: flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px; border-radius: 9px; font: 700 17px/1 var(--num); color: #CFC8BD; white-space: nowrap; }
-  .code label:hover span { background: #3A3631; }
-  .code input:checked + span { background: var(--gold); color: var(--ink); }
+  .code label span { display: flex; align-items: center; justify-content: center; height: 40px; padding: 0 14px; border-radius: 9px; font: 700 17px/1 var(--num); color: #CFC8BD; white-space: nowrap; transition: color .25s; }
+  .code label:hover input:not(:checked) + span { background: #3A3631; }
+  .code input:checked + span { color: var(--ink); }
   .code :focus-visible, .code input:focus-visible + span { outline-color: #FFFFFF; }
   #copyBtn { height: 40px; min-width: 88px; padding: 0 16px; border: 1px solid #6F685F; border-radius: 9px; background: none; font-size: 15px; }
   #copyBtn:hover { background: #3A3631; }
-  #modelText {
-    margin: 18px 0 0;
-    max-height: 460px;
-    overflow-y: auto;
-    font: 16px/1.65 ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    color: var(--gold);
-    white-space: pre-wrap;
-    word-break: break-all;
-  }
-  #modelText.hanzi { font: 18px/1.75 var(--sans); letter-spacing: .06em; line-break: anywhere; }
+  #textError:empty { display: none; }
+  .glyphs { position: relative; margin-top: 22px; overflow: hidden; }
+  .glyphs.waiting pre, .glyphs.scanning pre { opacity: 0; }
+  /* 字号、字距和行高由脚本按栏宽算好，让每一行都正好排满 */
+  .glyphs pre { margin: 0; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--gold); }
+  .glyphs pre.hanzi { font-family: var(--sans); }
+  .glyphs pre span { display: block; }
+  .glyphs canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+  .glyphs ::selection { color: var(--ink); background: var(--gold); }
 
   /* 体积：整块面积就是 60 MB，黑色方块按同一比例画 */
   .scale {
@@ -220,6 +224,13 @@
 
   footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--muted); font-size: 14px; }
 
+  @media (max-width: 720px) {
+    .code fieldset { flex: 1 1 100%; gap: 4px; }
+    .code label { flex: 1; }
+    #copyBtn { flex: 1; }
+    .code #formatGroup { flex: 2; gap: 0; }
+  }
+
   @media (max-width: 560px) {
     .wrap, main, footer { width: calc(100% - 32px); }
     html { scroll-padding-top: 76px; }
@@ -249,13 +260,7 @@
     .viz { margin-inline: -16px; padding: 18px 16px; border-radius: 0; }
     .field { height: 190px; }
     .code { margin-top: 48px; padding: 24px 20px; }
-    .code fieldset { flex: 1 1 100%; gap: 4px; }
-    .code label { flex: 1; }
     .code label span { padding: 0 4px; font-size: 16px; }
-    #copyBtn { flex: 1; }
-    #modelText { font-size: 13.5px; }
-    #modelText.hanzi { font-size: 16px; }
-    .code #formatGroup { flex: 2; }
     .scale { margin: 48px 0 0; padding: 24px 20px; }
     .specks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .chart { margin: 56px 0 48px; }
@@ -272,7 +277,7 @@
   }
 
   @media (prefers-reduced-motion: reduce) {
-    * { transition: none !important; }
+    * { transition: none !important; animation: none !important; }
     html { scroll-behavior: auto; }
   }
 </style>
@@ -329,10 +334,10 @@
 
     <fieldset class="voices" id="voiceGroup">
       <legend>语音模型</legend>
-      <label><input type="radio" name="voice" value="2kb" checked><span><b>2,044 B</b><small>音质最好</small></span></label>
-      <label><input type="radio" name="voice" value="754b"><span><b>765 B</b><small>轻量平衡</small></span></label>
-      <label><input type="radio" name="voice" value="500b"><span><b>500 B</b><small>极限压缩</small></span></label>
-      <label><input type="radio" name="voice" value="252b"><span><b>248 B</b><small>体积最小</small></span></label>
+      <label><input type="radio" name="voice" value="2kb" checked><span><b>2,044<em>字节</em></b><small>音质最好</small></span></label>
+      <label><input type="radio" name="voice" value="754b"><span><b>765<em>字节</em></b><small>轻量平衡</small></span></label>
+      <label><input type="radio" name="voice" value="500b"><span><b>500<em>字节</em></b><small>极限压缩</small></span></label>
+      <label><input type="radio" name="voice" value="252b"><span><b>248<em>字节</em></b><small>体积最小</small></span></label>
     </fieldset>
 
     <div class="viz">
@@ -350,14 +355,14 @@
 
   <section class="code">
     <h2>整个模型可以写成一串字符</h2>
-    <p id="textInfo"></p>
+    <p id="textError" role="alert"></p>
     <div class="tools">
       <fieldset id="textGroup">
         <legend class="sr">要显示的模型</legend>
-        <label><input type="radio" name="text" value="252b"><span>248 B</span></label>
-        <label><input type="radio" name="text" value="500b" checked><span>500 B</span></label>
-        <label><input type="radio" name="text" value="754b"><span>765 B</span></label>
-        <label><input type="radio" name="text" value="2kb"><span>2,044 B</span></label>
+        <label><input type="radio" name="text" value="252b"><span>248<em>字节</em></span></label>
+        <label><input type="radio" name="text" value="500b" checked><span>500<em>字节</em></span></label>
+        <label><input type="radio" name="text" value="754b"><span>765<em>字节</em></span></label>
+        <label><input type="radio" name="text" value="2kb"><span>2,044<em>字节</em></span></label>
       </fieldset>
       <fieldset id="formatGroup">
         <legend class="sr">文本的写法</legend>
@@ -366,7 +371,10 @@
       </fieldset>
       <button type="button" id="copyBtn">复制</button>
     </div>
-    <pre id="modelText" tabindex="0" aria-label="写成文本的模型"></pre>
+    <div class="glyphs waiting" id="glyphs">
+      <pre id="modelText" tabindex="0" aria-label="写成文本的模型"></pre>
+      <canvas id="scanCanvas" aria-hidden="true" hidden></canvas>
+    </div>
   </section>
 
   <section class="scale" id="scale">
@@ -1020,13 +1028,13 @@
     const box = $('scale'), area = box.clientWidth * box.clientHeight;
     $('specks').innerHTML = Object.values(VOICES).map(({ bytes, name }) => {
       const side = Math.sqrt(area * bytes / WHOLE_BYTES).toFixed(2);
-      return `<li><i style="width:${side}px;height:${side}px"></i><b>${bytes.toLocaleString('en-US')} B</b><span>芝麻（${name}）</span></li>`;
+      return `<li><i style="width:${side}px;height:${side}px"></i><b>${bytes.toLocaleString('en-US')}<em>字节</em></b><span>芝麻（${name}）</span></li>`;
     }).join('');
   }
 
   $('bars').innerHTML = RIVALS.map(([name, mb, size]) =>
     `<li>${name}<div><i style="width:calc((100% - 72px) * ${(mb / RIVALS[0][1]).toFixed(4)})"></i><b>${size}</b></div></li>`).join('')
-    + `<li class="ours">芝麻 TTS<div><svg viewBox="0 0 15 20" aria-hidden="true"><path d="${SEED}" fill="currentColor"/></svg><b>2,044 B</b></div></li>`;
+    + `<li class="ours">芝麻 TTS<div><svg viewBox="0 0 15 20" aria-hidden="true"><path d="${SEED}" fill="currentColor"/></svg><b>2,044<em>字节</em></b></div></li>`;
 
 
   /* ---------- 模型字符串 ---------- */
@@ -1047,9 +1055,200 @@
   }
 
   const FORMATS = {
-    hanzi: { encode: toHanzi, info: (bytes, chars) => `${bytes} 字节的完整模型，用常用汉字写出来就是下面这 ${chars} 个字。` },
-    base64: { encode: bytes => btoa(String.fromCharCode(...bytes)), info: (bytes, chars) => `${bytes} 字节的完整模型，用 Base64 写出来就是下面这 ${chars} 个字符。` },
+    hanzi: toHanzi,
+    base64: bytes => btoa(String.fromCharCode(...bytes)),
   };
+
+  // 模型文本的排版和动效。切换时扰动从旧文本的末尾向上传开，传到的字开始乱跳，越跳越慢，最后定格成新的字。
+  // 变多时从旧的末尾往下铺到新的末尾；变少时多出来的字一直跳着，直到边缘从下往上把它们收走。
+  // 动的时候由画布逐字绘制，停下后显示可以选中的 <pre>
+  const glyphs = (() => {
+    const box = $('glyphs'), pre = $('modelText'), canvas = $('scanCanvas'), g = canvas.getContext('2d');
+    // 从白到金的渐变，刚落下的字最亮
+    const HEAT = Array.from({ length: 9 }, (_, i) => `rgb(${[[245, 255], [179, 250], [36, 232]].map(([a, b]) => Math.round(a + (b - a) * i / 8))})`);
+    const random = (a, b) => a + Math.random() * (b - a);
+    const clamp = (x, a, b) => Math.min(b, Math.max(a, x));
+    const wave = t => (1 - Math.cos(Math.PI * clamp(t, 0, 1))) / 2;
+    const waveTime = part => Math.acos(1 - 2 * clamp(part, 0, 1)) / Math.PI;
+    let data = null, now = null, raf = 0, live = null, fading = null;
+
+    // 所有模型和写法共用一个字号，前面共有的行才能留在原位，长短也可以直接比较
+    function layout() {
+      const { text, format } = data, width = box.clientWidth;
+      pre.className = format;
+      const font = width < 480 ? 12 : 14;
+      const family = getComputedStyle(pre).fontFamily, line = Math.round(font * 1.75);
+      g.font = `${font}px ${family}`;
+      const char = g.measureText(format === 'hanzi' ? '芝' : 'M').width;
+      const cols = Math.floor(width / (char * (format === 'hanzi' ? 1.06 : 1))), step = width / cols;
+      Object.assign(pre.style, { fontSize: `${font}px`, lineHeight: `${line}px`, letterSpacing: `${step - char}px` });
+      pre.replaceChildren(...Array.from({ length: Math.ceil(text.length / cols) }, (_, i) => {
+        const row = document.createElement('span');
+        row.textContent = text.slice(i * cols, (i + 1) * cols);
+        return row;
+      }));
+      // 基线直接从排好的文字上量，画布和 <pre> 才能完全重合
+      const probe = document.createElement('i');
+      probe.style.display = 'inline-block';
+      pre.firstChild.prepend(probe);
+      const baseline = probe.getBoundingClientRect().bottom - pre.getBoundingClientRect().top;
+      probe.remove();
+      now = {
+        width, height: pre.children.length * line,
+        list: Array.from(text, (ch, i) => ({ ch, font: g.font, w: step, row: Math.floor(i / cols) * line, x: i % cols * step, y: Math.floor(i / cols) * line + baseline })),
+      };
+    }
+
+    function stop() {
+      cancelAnimationFrame(raf);
+      raf = 0;
+      live = null;
+      fading?.cancel();
+      fading = null;
+      canvas.hidden = true;
+      box.style.height = '';
+      box.classList.remove('scanning');
+    }
+
+    function scan(from, to) {
+      const { width } = to, dpr = devicePixelRatio || 1;
+      const h1 = from ? from.height : to.height, h2 = to.height, H = Math.max(h1, h2);
+      canvas.width = Math.round(width * dpr);
+      canvas.height = Math.round(H * dpr);
+      canvas.style.width = `${canvas.width / dpr}px`;
+      canvas.style.height = `${canvas.height / dpr}px`;
+      canvas.hidden = false;
+      box.classList.add('scanning');
+
+      const start = from ? h1 : 0, kept = Math.min(start, h2), change = Math.abs(h2 - start);
+      const shrink = h2 < start, span = clamp(260 + change, 320, 720), hold = shrink ? 140 : 60;
+      // 相邻几列的快慢接近，边缘看起来参差但仍是一整片
+      const knots = Array.from({ length: Math.ceil(width / 48) + 2 }, () => random(0, 90));
+      const ragged = x => {
+        const i = Math.floor(clamp(x, 0, width) / 48), f = clamp(x, 0, width) / 48 - i;
+        return knots[i] * (1 - f) + knots[i + 1] * f;
+      };
+      // 扰动按小块传开。写法相同时新旧字的格子重合，可以直接接上；写法不同时列宽不同，新字等旧字让开后再出现，才不会叠字
+      const aligned = !from || from.list.every(p => p.font === to.list[0].font);
+      const block = 28, blocks = new Map();
+      const turn = (x, y) => {
+        const key = `${Math.floor(x / block)},${Math.round(y / 8)}`;
+        if (!blocks.has(key)) blocks.set(key, Math.max(0, start - y) / start * 200 + random(0, aligned ? 170 : 100));
+        return blocks.get(key);
+      };
+      const stirred = (p, pick) => aligned ? turn(p.x + p.w / 2, p.row) : pick(turn(p.x + 1, p.row), turn(p.x + p.w - 1, p.row));
+      const reached = p => hold + waveTime((shrink ? start - p.row : p.row - start) / change) * span + ragged(p.x) + random(0, 40);
+      const end = to.list.at(-1);
+      const orphan = p => p.row > end.row || (p.row === end.row && p.x > end.x + end.w / 2);
+      const before = from ? from.list.map(p => {
+        const at = p.row < start ? stirred(p, Math.min) : 0, seed = Math.floor(Math.random() * from.list.length);
+        if (!orphan(p)) return { ...p, at: p.row < kept ? at : reached(p) };
+        // 没有新字接替的字：从 at 开始跳，跳到 out 被边缘收走
+        const out = p.row < kept ? hold + (shrink ? span : 0) + random(0, 90) : reached(p);
+        return { ...p, at, seed, beat: random(50, 90), out: Math.max(out, at + 80) };
+      }) : [];
+      // 大多数字较早定格，少数会多跳一会儿；共有部分的收尾和边缘扫完的时间差不多
+      const after = to.list.map(p => {
+        const inPlace = p.row < kept, at = inPlace ? stirred(p, Math.max) : reached(p);
+        const life = 140 + (inPlace ? Math.max(420, span * .8) : 420) * Math.random() ** 1.7;
+        return { ...p, at, life, glow: inPlace ? .4 : 1, flips: Math.max(2, life / 48), seed: Math.floor(Math.random() * to.list.length) };
+      });
+      const total = Math.max(...after.map(p => p.at + p.life + 240), ...before.map(p => (p.out ?? p.at) + 120), h1 === h2 ? 0 : span + 340);
+      const t0 = performance.now();
+
+      const frame = time => {
+        const t = Math.max(0, time - t0);
+        if (h1 !== h2) box.style.height = `${h1 + (h2 - h1) * wave((t - (shrink ? 340 : 0)) / span)}px`;
+        g.setTransform(dpr, 0, 0, dpr, 0, 0);
+        g.clearRect(0, 0, width, H);
+        let font = '', color = '';
+        const put = (ch, p, heat, alpha) => {
+          if (p.font !== font) g.font = font = p.font;
+          const c = HEAT[Math.round(heat * 8)];
+          if (c !== color) g.fillStyle = color = c;
+          g.globalAlpha = alpha;
+          g.fillText(ch, p.x, p.y);
+        };
+
+        const shown = [];
+        const noise = (list, p, n) => list[(p.seed + n * 37) % list.length].ch;
+        const flicker = (p, n) => .4 + .45 * ((p.seed * .37 + n * .618) % 1); // 每跳一次，明暗也跟着变
+        for (const p of before) {
+          if (t < p.at) { put(p.ch, p, 0, 1); shown.push(p); continue; }
+          if (!p.out || t >= p.out + 120) continue;
+          const n = Math.floor((t - p.at) / p.beat), ch = noise(from.list, p, n), gone = (t - p.out) / 120;
+          // 刚开始跳时从原来的亮度过渡，被边缘收走的一瞬间亮起再熄灭
+          const dim = 1 - (1 - flicker(p, n)) * clamp((t - p.at) / 120, 0, 1);
+          if (gone < 0) { put(ch, p, clamp(1 + (t - p.out) / 60, 0, 1), dim); shown.push({ ...p, ch }); }
+          else put(ch, p, 1 - gone, 1 - gone);
+        }
+        for (const p of after) {
+          const age = t - p.at;
+          if (age < 0) continue;
+          const u = age / p.life, settle = clamp((age - p.life) / 240, 0, 1);
+          // 越接近定格跳得越慢
+          const n = Math.floor(p.flips * (1 - (1 - Math.min(u, 1)) ** 2)), ch = u >= 1 ? p.ch : noise(to.list, p, n);
+          const head = p.glow * (1 - clamp(age / 180, 0, 1));
+          if (u >= 1) put(ch, p, Math.max(head, .4 * Math.sin(Math.PI * settle)), .7 + .3 * clamp(settle * 2.5, 0, 1));
+          else put(ch, p, head, 1 - (1 - flicker(p, n)) * clamp(age / 140, 0, 1));
+          shown.push({ ...p, ch });
+        }
+        g.globalAlpha = 1;
+        live = shown; // 中途又切换时，从屏幕上正显示的这些字接着变
+
+        if (t < total) { raf = requestAnimationFrame(frame); return; }
+        raf = 0;
+        live = null;
+        box.style.height = '';
+        box.classList.remove('scanning');
+        fading = canvas.animate([{ opacity: 1 }, { opacity: 0 }], 120);
+        fading.onfinish = stop;
+      };
+      frame(t0);
+    }
+
+    function show(next) {
+      if (data && next.text === data.text) return;
+      const from = now && { list: (live || now.list).map(({ ch, font, w, row, x, y }) => ({ ch, font, w, row, x, y })), height: box.offsetHeight };
+      stop();
+      data = next;
+      layout();
+      if (reduced.matches) box.classList.remove('waiting');
+      else if (!box.classList.contains('waiting')) scan(from, now);
+      else if (!from) entrance.observe(box);
+    }
+
+    // 第一次滚动到这里时出场
+    const entrance = new IntersectionObserver(([e]) => {
+      if (!e.isIntersecting) return;
+      entrance.disconnect();
+      box.classList.remove('waiting');
+      if (!reduced.matches) scan(null, now);
+    }, { rootMargin: '0px 0px -120px' });
+
+    new ResizeObserver(() => { if (now && box.clientWidth !== now.width) { stop(); layout(); } }).observe(box);
+    // 手动选中一段复制时，不带上排版用的换行
+    pre.addEventListener('copy', e => {
+      e.preventDefault();
+      e.clipboardData.setData('text/plain', getSelection().toString().replace(/\s/g, ''));
+    });
+
+    return { show };
+  })();
+
+  // 选中项背后的色块会滑到新的位置
+  for (const group of [$('textGroup'), $('formatGroup')]) {
+    const thumb = document.createElement('i');
+    thumb.className = 'thumb';
+    group.prepend(thumb);
+    const place = () => {
+      const label = group.querySelector('input:checked').parentElement;
+      thumb.style.width = `${label.offsetWidth}px`;
+      thumb.style.transform = `translateX(${label.offsetLeft}px)`;
+    };
+    group.addEventListener('change', place);
+    new ResizeObserver(place).observe(group);
+  }
 
   async function showModelText() {
     const key = document.querySelector('input[name="text"]:checked').value;
@@ -1057,14 +1256,11 @@
       const bytes = await fetchBytes(VOICES[key].url);
       if (!document.querySelector(`input[name="text"][value="${key}"]`).checked) return;
       const format = document.querySelector('input[name="format"]:checked').value;
-      const text = FORMATS[format].encode(bytes);
-      $('modelText').textContent = text;
-      $('modelText').className = format;
-      $('modelText').scrollTop = 0;
-      $('textInfo').textContent = FORMATS[format].info(bytes.length.toLocaleString('en-US'), text.length.toLocaleString('en-US'));
+      glyphs.show({ text: FORMATS[format](bytes), format });
+      $('textError').textContent = '';
     } catch (e) {
       console.error(e);
-      $('textInfo').textContent = '模型加载失败，请检查网络后刷新页面。';
+      $('textError').textContent = '模型加载失败，请检查网络后刷新页面。';
     }
   }
   $('textGroup').addEventListener('change', showModelText);

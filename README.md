@@ -8,10 +8,10 @@
 
 | 文件 | 大小 | 特点 |
 |---|---:|---|
-| [zhima-voice-2kb.k2fn](models/zhima-voice-2kb.k2fn) | 2,044 B | 音质最好 |
-| [zhima-voice-754b.a5v2](models/zhima-voice-754b.a5v2) | 765 B | 轻量平衡 |
-| [zhima-voice-500b.a5hf](models/zhima-voice-500b.a5hf) | 500 B | 极限压缩 |
-| [zhima-voice-252b.a26](models/zhima-voice-252b.a26) | 248 B | 体积最小 |
+| [zhima-voice-2kb.k2fn](models/zhima-voice-2kb.k2fn) | 2,044 字节 | 音质最好 |
+| [zhima-voice-754b.a5v2](models/zhima-voice-754b.a5v2) | 765 字节 | 轻量平衡 |
+| [zhima-voice-500b.a5hf](models/zhima-voice-500b.a5hf) | 500 字节 | 极限压缩 |
+| [zhima-voice-252b.a26](models/zhima-voice-252b.a26) | 248 字节 | 体积最小 |
 
 语音模型负责把拼音变成声音。汉字转拼音由另一个 10 KB 的模型完成，它能处理多音字、变调、数字、百分数和常见英文缩写。
 
