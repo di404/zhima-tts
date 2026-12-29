@@ -1,0 +1,12 @@
+data/
+.venv/
+__pycache__/
+*.py[cod]
+/zhima-tts
+/zhima-tts-252b
+/zhima-g2p
+*.o
+*.dSYM/
+models/wav_*/
+*.wav
+.DS_Store

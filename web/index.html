@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>芝麻 TTS — 248 B 至 2 KB 中文语音合成</title>
+<meta name="description" content="在浏览器内离线运行的超极小中文神经网络语音合成引擎，声学模型 248 字节至 2 KB，独立中文 G2P 6.7 KB。">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'%3E%3Cpath d='M18 3C25 10 30 16.5 30 22.8 30 29.3 24.7 33 18 33S6 29.3 6 22.8C6 16.5 11 10 18 3Z' fill='%23C55D26'/%3E%3Cpath d='M11.5 23h2.2l1.8-4.5 2.5 9 2.5-6.5 1.8 2h2.2' fill='none' stroke='%23FBF9F4' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #F5F1E8;
+    --bg-glow: #FBF9F4;
+    --surface: #FFFFFF;
+    --well: #EFEAE0;
+    --scope-bg: #1B1815;
+    --scope-line: rgba(245, 241, 232, 0.10);
+    --ink: #1B1815;
+    --ink-2: #645D53;
+    --ink-3: #8F877B;
+    --accent: #C55D26;
+    --accent-hover: #AD4D1B;
+    --accent-soft: rgba(197, 93, 38, 0.10);
+    --scope-accent: #E89242;
+    --ok: #1D7A56;
+    --err: #C43B3B;
+    --border: rgba(27, 24, 21, 0.10);
+    --border-strong: rgba(27, 24, 21, 0.18);
+    --shadow-card: 0 1px 2px rgba(27, 24, 21, 0.04), 0 12px 32px rgba(27, 24, 21, 0.05);
+    --mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    --sans: "PingFang SC", "Hiragino Sans GB", "Noto Sans CJK SC", "Microsoft YaHei", -apple-system, BlinkMacSystemFont, sans-serif;
+    --tone-1: #E9C46A;
+    --tone-2: #76C7B7;
+    --tone-3: #E89242;
+    --tone-4: #E07A68;
+    --tone-5: #A7A095;
+  }
+
+  * { box-sizing: border-box; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    background:
+      radial-gradient(960px 420px at 50% -60px, var(--bg-glow) 0%, rgba(251, 249, 244, 0) 70%),
+      var(--bg);
+    color: var(--ink);
+    font-family: var(--sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  button, textarea {
+    font-family: inherit;
+    color: inherit;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  textarea:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .page {
+    max-width: 880px;
+    margin: 0 auto;
+    padding: 28px 20px 56px;
+  }
+
+  /* Header */
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 11px;
+    min-width: 0;
+  }
+
+  .brand-mark {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: block;
+  }
+
+  .brand-name {
+    margin: 0;
+    font-size: 21px;
+    font-weight: 700;
+    letter-spacing: -0.015em;
+    line-height: 1.15;
+    color: var(--ink);
+  }
+
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink-2);
+    white-space: nowrap;
+  }
+
+  .status-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: background-color 0.2s ease;
+    flex-shrink: 0;
+  }
+
+  .status-dot.ready { background: var(--ok); }
+  .status-dot.err { background: var(--err); }
+
+  .gh-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--border);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--ink);
+    text-decoration: none;
+    white-space: nowrap;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+  }
+
+  .gh-link:hover {
+    background: var(--surface);
+    border-color: var(--border-strong);
+  }
+
+  /* Studio Card */
+  .studio {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: var(--shadow-card);
+  }
+
+  /* Tier Selector */
+  .tier-grid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+
+  .tier-card {
+    appearance: none;
+    text-align: left;
+    background: var(--well);
+    border: 1px solid transparent;
+    border-radius: 14px;
+    padding: 13px 14px;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    transition: background-color 0.16s ease, border-color 0.16s ease, color 0.16s ease, transform 0.12s ease;
+  }
+
+  .tier-card:hover:not(.active) {
+    border-color: var(--border-strong);
+    background: #EAE4D8;
+  }
+
+  .tier-card:active {
+    transform: scale(0.99);
+  }
+
+  .tier-card.active {
+    background: var(--ink);
+    border-color: var(--ink);
+    color: #FAF7F2;
+  }
+
+  .tier-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+  }
+
+  .tier-fmt {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--ink-2);
+  }
+
+  .tier-card.active .tier-fmt {
+    color: rgba(250, 247, 242, 0.68);
+  }
+
+  .tier-indicator {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink-3);
+    transition: background-color 0.16s ease, border-color 0.16s ease;
+  }
+
+  .tier-card.active .tier-indicator {
+    background: var(--scope-accent);
+    border-color: var(--scope-accent);
+  }
+
+  .tier-size {
+    font-family: var(--mono);
+    font-size: 23px;
+    font-weight: 700;
+    letter-spacing: -0.025em;
+    line-height: 1.15;
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+
+  .tier-card.active .tier-size {
+    color: #FAF7F2;
+  }
+
+  .tier-tag {
+    font-size: 12px;
+    color: var(--ink-2);
+    line-height: 1.3;
+  }
+
+  .tier-card.active .tier-tag {
+    color: rgba(250, 247, 242, 0.72);
+  }
+
+  /* Presets */
+  .presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    margin-bottom: 12px;
+  }
+
+  .chip {
+    appearance: none;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 999px;
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  }
+
+  .chip:hover {
+    background: var(--well);
+    border-color: var(--border-strong);
+    color: var(--ink);
+  }
+
+  .chip.active {
+    background: var(--accent-soft);
+    border-color: rgba(197, 93, 38, 0.35);
+    color: var(--accent);
+  }
+
+  /* Input Box */
+  .input-box {
+    width: 100%;
+    min-height: 82px;
+    resize: vertical;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: #FCFAF6;
+    color: var(--ink);
+    padding: 13px 16px;
+    font-size: 16.5px;
+    line-height: 1.6;
+    outline: none;
+    transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .input-box::placeholder {
+    color: var(--ink-3);
+  }
+
+  .input-box:focus {
+    background: var(--surface);
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px var(--accent-soft);
+  }
+
+  /* Toolbar */
+  .toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-top: 14px;
+  }
+
+  .segmented {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px;
+    border-radius: 11px;
+    background: var(--well);
+    border: 1px solid rgba(27, 24, 21, 0.05);
+    gap: 2px;
+  }
+
+  .seg-btn {
+    appearance: none;
+    height: 32px;
+    padding: 0 12px;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--ink-2);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .seg-btn:hover:not(.active) {
+    color: var(--ink);
+  }
+
+  .seg-btn.active {
+    background: var(--surface);
+    color: var(--ink);
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(27, 24, 21, 0.08);
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 38px;
+    padding: 0 14px;
+    border-radius: 11px;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
+  }
+
+  .btn:active:not(:disabled) {
+    transform: translateY(0.5px);
+  }
+
+  .btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: #FFFFFF;
+    border: 1px solid transparent;
+    padding: 0 16px 0 15px;
+  }
+
+  .btn-primary:hover:not(:disabled) {
+    background: var(--accent-hover);
+  }
+
+  .kbd-hint {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.20);
+    color: rgba(255, 255, 255, 0.92);
+    letter-spacing: 0.02em;
+    margin-left: 2px;
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border: 1px solid var(--border);
+  }
+
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--well);
+    border-color: var(--border-strong);
+  }
+
+  /* Acoustic Instrument Scope */
+  .scope-panel {
+    margin-top: 16px;
+    background: var(--scope-bg);
+    border-radius: 15px;
+    overflow: hidden;
+    color: #F4EFE7;
+    border: 1px solid #1B1815;
+  }
+
+  .scope-reading {
+    display: flex;
+    align-items: baseline;
+    gap: 12px;
+    padding: 12px 16px;
+    border-bottom: 1px solid var(--scope-line);
+    min-height: 46px;
+  }
+
+  .scope-label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    color: var(--scope-accent);
+    flex-shrink: 0;
+  }
+
+  .reading-out {
+    font-family: var(--mono);
+    font-size: 12.75px;
+    line-height: 1.65;
+    color: #EFEAE0;
+    word-break: break-word;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .reading-empty {
+    color: rgba(239, 234, 224, 0.45);
+    font-family: var(--sans);
+    font-size: 13px;
+  }
+
+  .syl-sep {
+    color: rgba(239, 234, 224, 0.34);
+  }
+
+  .t1 { color: var(--tone-1); font-weight: 600; }
+  .t2 { color: var(--tone-2); font-weight: 600; }
+  .t3 { color: var(--tone-3); font-weight: 600; }
+  .t4 { color: var(--tone-4); font-weight: 600; }
+  .t5 { color: var(--tone-5); font-weight: 600; }
+
+  .scope-canvas-wrap {
+    padding: 14px 16px;
+    position: relative;
+  }
+
+  canvas#wave {
+    width: 100%;
+    height: 108px;
+    display: block;
+    cursor: default;
+  }
+
+  canvas#wave.replayable {
+    cursor: pointer;
+  }
+
+  .scope-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px 18px;
+    flex-wrap: wrap;
+    padding: 10px 16px;
+    border-top: 1px solid var(--scope-line);
+    font-size: 12px;
+    color: rgba(244, 239, 231, 0.62);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .scope-footer strong {
+    color: #FAF7F2;
+    font-weight: 600;
+  }
+
+  .scope-footer .hl {
+    color: var(--scope-accent);
+    font-weight: 600;
+  }
+
+  .nowrap {
+    white-space: nowrap;
+  }
+
+  /* Compare Card */
+  .compare-card {
+    margin-top: 16px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 20px;
+    box-shadow: var(--shadow-card);
+  }
+
+  .compare-title {
+    margin: 0 0 14px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--ink);
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .compare-scale-note {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--ink-3);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .compare-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .bar-row {
+    display: grid;
+    grid-template-columns: 230px 1fr 94px;
+    align-items: center;
+    gap: 14px;
+    padding: 7px 10px;
+    margin: 0 -10px;
+    border-radius: 10px;
+    font-size: 13px;
+    border: 1px solid transparent;
+    background: transparent;
+    text-align: left;
+    width: calc(100% + 20px);
+    transition: background-color 0.14s ease, border-color 0.14s ease;
+  }
+
+  button.bar-row {
+    cursor: pointer;
+  }
+
+  button.bar-row:hover:not(.selected) {
+    background: var(--well);
+  }
+
+  .bar-row.selected {
+    background: var(--accent-soft);
+    border-color: rgba(197, 93, 38, 0.24);
+  }
+
+  .bar-name {
+    color: var(--ink-2);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bar-row.zhima .bar-name {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .bar-row.selected .bar-name,
+  .bar-row.selected .bar-size {
+    color: var(--accent);
+    font-weight: 600;
+  }
+
+  .bar-track {
+    height: 10px;
+    border-radius: 999px;
+    background: var(--well);
+    overflow: hidden;
+  }
+
+  .bar-row.selected .bar-track {
+    background: rgba(197, 93, 38, 0.14);
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 999px;
+    background: #C7C0B4;
+    transition: width 0.25s ease, background-color 0.15s ease;
+  }
+
+  .bar-row.zhima .bar-fill {
+    background: #3D3630;
+  }
+
+  .bar-row.combo .bar-fill {
+    background: #8D6A4A;
+  }
+
+  .bar-row.selected .bar-fill {
+    background: var(--accent);
+  }
+
+  .bar-size {
+    text-align: right;
+    font-family: var(--mono);
+    font-size: 12.5px;
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  /* Footer */
+  .footer {
+    margin-top: 22px;
+    text-align: center;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--ink-3);
+  }
+
+  .footer a {
+    color: var(--ink-2);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    text-decoration-color: rgba(27, 24, 21, 0.22);
+  }
+
+  .footer a:hover {
+    color: var(--accent);
+    text-decoration-color: var(--accent);
+  }
+
+  /* Responsive */
+  @media (max-width: 720px) {
+    .bar-row {
+      grid-template-columns: 168px 1fr 78px;
+      gap: 10px;
+      font-size: 12.5px;
+    }
+  }
+
+  @media (max-width: 640px) {
+    .page {
+      padding: 18px 14px 40px;
+    }
+
+    .topbar {
+      flex-wrap: nowrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+
+    .brand {
+      gap: 8px;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+    }
+
+    .brand-name {
+      font-size: 18px;
+      white-space: nowrap;
+    }
+
+    .topbar-right {
+      gap: 6px;
+    }
+
+    .status-pill,
+    .gh-link {
+      height: 30px;
+      padding: 0 9px;
+      font-size: 11.5px;
+    }
+
+    .studio,
+    .compare-card {
+      padding: 15px;
+      border-radius: 16px;
+    }
+
+    .tier-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+
+    .tier-size {
+      font-size: 20px;
+    }
+
+    .input-box {
+      font-size: 16px;
+      min-height: 92px;
+      padding: 12px 13px;
+    }
+
+    .toolbar {
+      flex-direction: column;
+      align-items: stretch;
+      gap: 10px;
+    }
+
+    .segmented {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .seg-btn {
+      padding: 0 6px;
+      font-size: 12px;
+      text-align: center;
+    }
+
+    .actions {
+      display: grid;
+      grid-template-columns: 1fr auto auto;
+    }
+
+    .kbd-hint {
+      display: none;
+    }
+
+    .scope-reading {
+      flex-direction: column;
+      gap: 4px;
+      padding: 11px 13px;
+    }
+
+    .scope-canvas-wrap {
+      padding: 12px 13px;
+    }
+
+    canvas#wave {
+      height: 92px;
+    }
+
+    .scope-footer {
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 4px;
+      padding: 10px 13px;
+    }
+
+    .bar-row {
+      grid-template-columns: 1fr 78px;
+      gap: 4px 10px;
+      padding: 7px 8px;
+      margin: 0 -8px;
+      width: calc(100% + 16px);
+    }
+
+    .bar-name {
+      grid-column: 1 / 2;
+    }
+
+    .bar-size {
+      grid-column: 2 / 3;
+      grid-row: 1 / 2;
+    }
+
+    .bar-track {
+      grid-column: 1 / -1;
+      height: 8px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 36 36" aria-hidden="true">
+        <path d="M18 2.5C25.2 9.4 30.5 16.2 30.5 22.8 30.5 29.6 25 33.5 18 33.5S5.5 29.6 5.5 22.8C5.5 16.2 10.8 9.4 18 2.5Z" fill="#1B1815"/>
+        <path d="M10.5 23h2.4l1.9-5 2.7 10 2.7-7.2 1.9 2.2h3.4" fill="none" stroke="#E89242" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <h1 class="brand-name">芝麻 TTS</h1>
+    </div>
+    <div class="topbar-right">
+      <div class="status-pill" role="status" aria-live="polite">
+        <span id="statusDot" class="status-dot"></span>
+        <span id="statusText">正在加载引擎…</span>
+      </div>
+      <a class="gh-link" href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener">
+        <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+          <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/>
+        </svg>
+        <span>GitHub ↗</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="studio">
+    <div class="tier-grid" id="tierGroup" role="radiogroup" aria-label="声学模型档位">
+      <button type="button" class="tier-card active" data-voice="2kb" role="radio" aria-checked="true">
+        <div class="tier-head">
+          <span class="tier-fmt">K2FN</span>
+          <span class="tier-indicator" aria-hidden="true"></span>
+        </div>
+        <div class="tier-size" id="tierSize-2kb">2,044 B</div>
+        <div class="tier-tag">推荐音质</div>
+      </button>
+      <button type="button" class="tier-card" data-voice="754b" role="radio" aria-checked="false">
+        <div class="tier-head">
+          <span class="tier-fmt">A5V2</span>
+          <span class="tier-indicator" aria-hidden="true"></span>
+        </div>
+        <div class="tier-size" id="tierSize-754b">765 B</div>
+        <div class="tier-tag">轻量平衡</div>
+      </button>
+      <button type="button" class="tier-card" data-voice="500b" role="radio" aria-checked="false">
+        <div class="tier-head">
+          <span class="tier-fmt">A5HF</span>
+          <span class="tier-indicator" aria-hidden="true"></span>
+        </div>
+        <div class="tier-size" id="tierSize-500b">500 B</div>
+        <div class="tier-tag">极限压缩</div>
+      </button>
+      <button type="button" class="tier-card" data-voice="252b" role="radio" aria-checked="false">
+        <div class="tier-head">
+          <span class="tier-fmt">A26</span>
+          <span class="tier-indicator" aria-hidden="true"></span>
+        </div>
+        <div class="tier-size" id="tierSize-252b">248 B</div>
+        <div class="tier-tag">最小体积</div>
+      </button>
+    </div>
+
+    <div class="presets" id="presets">
+      <button type="button" class="chip active" data-text="早上好，今天天气真不错。">日常问候</button>
+      <button type="button" class="chip" data-text="银行行长说，这件事很重要，一定要做好。">多音字消歧</button>
+      <button type="button" class="chip" data-text="芝麻TTS是一个只有2KB的中文语音合成模型。">模型介绍</button>
+      <button type="button" class="chip" data-text="2026年，我在浏览器里用252字节合成了中文语音！">年份与数字</button>
+      <button type="button" class="chip" data-text="一二三四五，上山打老虎，你好吗？">声调与变调</button>
+      <button type="button" class="chip" data-text="99.5%的人觉得音乐让人快乐。">百分数与小数</button>
+    </div>
+
+    <textarea
+      id="inputText"
+      class="input-box"
+      placeholder="输入中文文本，支持数字、小数、百分数与常见英文缩写；切换为直接拼音后可输入带调拼音。"
+      aria-label="合成文本"
+    >早上好，今天天气真不错。</textarea>
+
+    <div class="toolbar">
+      <div class="segmented" id="g2pGroup" role="radiogroup" aria-label="汉字转拼音模型">
+        <button type="button" class="seg-btn active" data-g2p="10kb" role="radio" aria-checked="true">10 KB 汉字</button>
+        <button type="button" class="seg-btn" data-g2p="6kb" role="radio" aria-checked="false">6.7 KB 极简</button>
+        <button type="button" class="seg-btn" data-g2p="off" role="radio" aria-checked="false">直接拼音</button>
+      </div>
+      <div class="actions">
+        <button type="button" id="speakBtn" class="btn btn-primary" disabled>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <path d="M3.5 2.4a.8.8 0 0 1 1.22-.68l8.8 5.6a.8.8 0 0 1 0 1.36l-8.8 5.6A.8.8 0 0 1 3.5 13.6V2.4Z"/>
+          </svg>
+          <span>播放语音</span>
+          <span id="kbdHint" class="kbd-hint">Ctrl↵</span>
+        </button>
+        <button type="button" id="stopBtn" class="btn btn-secondary" disabled>
+          <svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true">
+            <rect x="3" y="3" width="10" height="10" rx="2"/>
+          </svg>
+          <span>停止</span>
+        </button>
+        <button type="button" id="dlBtn" class="btn btn-secondary" disabled>
+          <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 2.5v7.8"/>
+            <path d="m4.7 7.1 3.3 3.4 3.3-3.4"/>
+            <path d="M2.5 12.8h11"/>
+          </svg>
+          <span>下载 WAV</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="scope-panel">
+      <div class="scope-reading">
+        <span class="scope-label">拼音</span>
+        <div id="readingOut" class="reading-out"><span class="reading-empty">等待引擎加载完成后自动预览拼音</span></div>
+      </div>
+      <div class="scope-canvas-wrap">
+        <canvas id="wave" width="800" height="108" aria-label="音频波形预览，点击可重新播放"></canvas>
+      </div>
+      <div class="scope-footer">
+        <span id="bundleMeta">声学 <strong>2,044 B</strong> · G2P <strong>10,318 B</strong> · 浏览器总加载 <strong>—</strong></span>
+        <span id="perfText">按 Ctrl 或 ⌘ + Enter 可直接合成播放</span>
+      </div>
+    </div>
+  </main>
+
+  <section class="compare-card" aria-label="模型体积对比">
+    <h2 class="compare-title">
+      <span>模型体积对比（对数比例）</span>
+      <span class="compare-scale-note">100 B → 60 MB</span>
+    </h2>
+    <div class="compare-list">
+      <div class="bar-row">
+        <span class="bar-name">主流中文 TTS（VITS 等）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-vits"></div></div>
+        <span class="bar-size">约 60 MB</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-name">轻量神经网络 TTS（kome-min 级）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-kome"></div></div>
+        <span class="bar-size">15.8 KB</span>
+      </div>
+      <div class="bar-row zhima combo">
+        <span class="bar-name">芝麻 TTS 252 B + 6.7 KB 汉字 G2P</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-combo"></div></div>
+        <span class="bar-size" id="barSize-combo">7.0 KB</span>
+      </div>
+      <button type="button" class="bar-row zhima selected" data-voice="2kb">
+        <span class="bar-name">芝麻 TTS 2 KB（K2FN）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-2kb"></div></div>
+        <span class="bar-size" id="barSize-2kb">2,044 B</span>
+      </button>
+      <button type="button" class="bar-row zhima" data-voice="754b">
+        <span class="bar-name">芝麻 TTS 754 B（A5V2）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-754b"></div></div>
+        <span class="bar-size" id="barSize-754b">765 B</span>
+      </button>
+      <button type="button" class="bar-row zhima" data-voice="500b">
+        <span class="bar-name">芝麻 TTS 500 B（A5HF）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-500b"></div></div>
+        <span class="bar-size" id="barSize-500b">500 B</span>
+      </button>
+      <button type="button" class="bar-row zhima" data-voice="252b">
+        <span class="bar-name">芝麻 TTS 252 B（A26）</span>
+        <div class="bar-track"><div class="bar-fill" id="barFill-252b"></div></div>
+        <span class="bar-size" id="barSize-252b">248 B</span>
+      </button>
+    </div>
+  </section>
+
+  <footer class="footer">
+    全部推理在浏览器本地通过零依赖 WebAssembly 完成，模型基于标贝 BZNSYP 语料训练，架构启发自
+    <a href="https://github.com/sizumita/awa-tts" target="_blank" rel="noopener">awa-tts</a>，源代码见
+    <a href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener">di404/zhima-tts</a>。
+  </footer>
+</div>
+
+<script>
+(() => {
+  const SR = 24000;
+  const LOG_MIN = Math.log10(100);
+  const LOG_MAX = Math.log10(60_000_000);
+  const N_BARS = 64;
+
+  const enc = new TextEncoder();
+  const dec = new TextDecoder();
+
+  const VOICE_META = {
+    '2kb':  { url: './models/zhima-voice-2kb.k2fn',  wasm: './zhima_tts.wasm',      defaultBytes: 2044 },
+    '754b': { url: './models/zhima-voice-754b.a5v2', wasm: './zhima_tts.wasm',      defaultBytes: 765  },
+    '500b': { url: './models/zhima-voice-500b.a5hf', wasm: './zhima_tts.wasm',      defaultBytes: 500  },
+    '252b': { url: './models/zhima-voice-252b.a26',  wasm: './zhima_tts_252b.wasm', defaultBytes: 248  },
+  };
+  const G2P_META = {
+    '10kb': { url: './models/zhima-g2p-10kb.zg2u', defaultBytes: 10318 },
+    '6kb':  { url: './models/zhima-g2p-6kb.zg2u',  defaultBytes: 6900  },
+  };
+
+  const wasmCache = {};
+  const modelCache = {};
+  const knownVoiceBytes = { '2kb': 2044, '754b': 765, '500b': 500, '252b': 248 };
+  const knownG2pBytes = { '10kb': 10318, '6kb': 6900 };
+
+  let currentVoiceKey = '2kb';
+  let currentG2pKey = '10kb';
+  let loadedVoiceKey = null;
+  let loadedG2pKey = null;
+  let voiceLoadSeq = 0;
+  let g2pLoadSeq = 0;
+
+  let ttsMod = null;
+  let g2pMod = null;
+  let audioCtx = null;
+  let activeSrc = null;
+  let analyser = null;
+  let playStartTime = 0;
+  let playDuration = 0;
+  let rafId = 0;
+  let lastPcm = null;
+  let previewTimer = 0;
+  let engineReady = false;
+  let sizes = { ttsWasm: 0, g2pWasm: 0, voiceModel: 2044, g2pModel: 10318 };
+
+  const $ = (id) => document.getElementById(id);
+  const statusDot = $('statusDot');
+  const statusText = $('statusText');
+  const speakBtn = $('speakBtn');
+  const stopBtn = $('stopBtn');
+  const dlBtn = $('dlBtn');
+  const inputText = $('inputText');
+  const readingOut = $('readingOut');
+  const bundleMeta = $('bundleMeta');
+  const perfText = $('perfText');
+  const canvas = $('wave');
+  const ctx2d = canvas.getContext('2d');
+
+  // Platform-aware keyboard hint
+  const isMac = /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent || '');
+  $('kbdHint').textContent = isMac ? '⌘↵' : 'Ctrl↵';
+
+  function logPct(bytes) {
+    const clamped = Math.max(100, Math.min(60_000_000, bytes));
+    return ((Math.log10(clamped) - LOG_MIN) / (LOG_MAX - LOG_MIN)) * 100;
+  }
+
+  function updateCompareBars() {
+    $('barFill-vits').style.width = `${logPct(60_000_000).toFixed(2)}%`;
+    $('barFill-kome').style.width = `${logPct(15.8 * 1024).toFixed(2)}%`;
+
+    const comboBytes = knownVoiceBytes['252b'] + knownG2pBytes['6kb'];
+    $('barFill-combo').style.width = `${logPct(comboBytes).toFixed(2)}%`;
+    $('barSize-combo').textContent = `${(comboBytes / 1024).toFixed(1)} KB`;
+
+    for (const key of Object.keys(VOICE_META)) {
+      const b = knownVoiceBytes[key];
+      $(`barFill-${key}`).style.width = `${logPct(b).toFixed(2)}%`;
+      $(`barSize-${key}`).textContent = `${b.toLocaleString()} B`;
+      $(`tierSize-${key}`).textContent = `${b.toLocaleString()} B`;
+    }
+
+    document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((row) => {
+      row.classList.toggle('selected', row.dataset.voice === currentVoiceKey);
+    });
+  }
+
+  function setStatus(text, state = 'loading') {
+    statusText.textContent = text;
+    statusDot.className = 'status-dot' + (state === 'ready' ? ' ready' : state === 'err' ? ' err' : '');
+  }
+
+  function syncSelectionUI() {
+    document.querySelectorAll('#tierGroup .tier-card').forEach((btn) => {
+      const active = btn.dataset.voice === currentVoiceKey;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
+    document.querySelectorAll('#g2pGroup .seg-btn').forEach((btn) => {
+      const active = btn.dataset.g2p === currentG2pKey;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-checked', String(active));
+    });
+    document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((row) => {
+      row.classList.toggle('selected', row.dataset.voice === currentVoiceKey);
+    });
+  }
+
+  function updateBundleMeta() {
+    const voiceBytes = sizes.voiceModel;
+    if (currentG2pKey === 'off') {
+      const total = sizes.ttsWasm + voiceBytes;
+      const totalStr = sizes.ttsWasm > 0 ? `${(total / 1024).toFixed(1)} KB` : '—';
+      bundleMeta.innerHTML =
+        `声学 <strong>${voiceBytes.toLocaleString()} B</strong> · 未加载 G2P · 浏览器总加载 <strong>${totalStr}</strong>`;
+    } else {
+      const g2pBytes = sizes.g2pModel;
+      const total = sizes.ttsWasm + voiceBytes + sizes.g2pWasm + g2pBytes;
+      const totalStr = (sizes.ttsWasm > 0 && sizes.g2pWasm > 0) ? `${(total / 1024).toFixed(1)} KB` : '—';
+      bundleMeta.innerHTML =
+        `声学 <strong>${voiceBytes.toLocaleString()} B</strong> · G2P <strong>${g2pBytes.toLocaleString()} B</strong> · 浏览器总加载 <strong>${totalStr}</strong>`;
+    }
+  }
+
+  async function fetchBytes(url) {
+    if (modelCache[url]) return modelCache[url];
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
+    const data = new Uint8Array(await res.arrayBuffer());
+    modelCache[url] = data;
+    return data;
+  }
+
+  async function getWasmInstance(url) {
+    if (wasmCache[url]) return wasmCache[url];
+    const bytes = await fetchBytes(url);
+    const inst = await WebAssembly.instantiate(bytes, {});
+    const entry = { instance: inst.instance, size: bytes.length };
+    wasmCache[url] = entry;
+    return entry;
+  }
+
+  async function loadVoiceModel(key) {
+    const seq = ++voiceLoadSeq;
+    const vm = VOICE_META[key] || VOICE_META['2kb'];
+    const [wasmEntry, bytes] = await Promise.all([
+      getWasmInstance(vm.wasm),
+      fetchBytes(vm.url),
+    ]);
+    if (seq !== voiceLoadSeq) return false;
+
+    const inst = wasmEntry.instance;
+    const tex = inst.exports;
+    tex.wasm_reset_all();
+    const vptr = tex.wasm_alloc(bytes.length);
+    new Uint8Array(tex.memory.buffer, vptr, bytes.length).set(bytes);
+    if (!tex.tts_load(vptr, bytes.length)) throw new Error('声学模型加载失败');
+
+    ttsMod = inst;
+    sizes.ttsWasm = wasmEntry.size;
+    sizes.voiceModel = bytes.length;
+    knownVoiceBytes[key] = bytes.length;
+    loadedVoiceKey = key;
+    updateBundleMeta();
+    updateCompareBars();
+    return true;
+  }
+
+  async function loadG2pModel(key) {
+    const seq = ++g2pLoadSeq;
+    if (key === 'off') {
+      loadedG2pKey = 'off';
+      updateBundleMeta();
+      return true;
+    }
+    const [ge, bytes] = await Promise.all([
+      g2pMod ? Promise.resolve({ instance: g2pMod, size: sizes.g2pWasm }) : getWasmInstance('./zhima_g2p.wasm'),
+      fetchBytes(G2P_META[key].url),
+    ]);
+    if (seq !== g2pLoadSeq) return false;
+
+    const inst = ge.instance;
+    const ex = inst.exports;
+    ex.wasm_reset_all();
+    const ptr = ex.wasm_alloc(bytes.length);
+    new Uint8Array(ex.memory.buffer, ptr, bytes.length).set(bytes);
+    if (!ex.g2p_load(ptr, bytes.length)) throw new Error('中文 G2P 模型加载失败');
+
+    g2pMod = inst;
+    sizes.g2pWasm = ge.size;
+    sizes.g2pModel = bytes.length;
+    knownG2pBytes[key] = bytes.length;
+    loadedG2pKey = key;
+    updateBundleMeta();
+    updateCompareBars();
+    return true;
+  }
+
+  async function refreshModelHeads() {
+    const jobs = [];
+    for (const [key, meta] of Object.entries(VOICE_META)) {
+      jobs.push(
+        fetch(meta.url, { method: 'HEAD' }).then((res) => {
+          const len = parseInt(res.headers.get('content-length') || '0', 10);
+          if (len > 0) knownVoiceBytes[key] = len;
+        }).catch(() => {})
+      );
+    }
+    for (const [key, meta] of Object.entries(G2P_META)) {
+      jobs.push(
+        fetch(meta.url, { method: 'HEAD' }).then((res) => {
+          const len = parseInt(res.headers.get('content-length') || '0', 10);
+          if (len > 0) knownG2pBytes[key] = len;
+        }).catch(() => {})
+      );
+    }
+    await Promise.all(jobs);
+    updateCompareBars();
+  }
+
+  function runG2p(text) {
+    if (currentG2pKey === 'off' || !g2pMod) return text;
+    const ex = g2pMod.exports;
+    ex.wasm_reset();
+    const u8 = enc.encode(text);
+    const ptr = ex.wasm_alloc(u8.length + 1);
+    const mem = new Uint8Array(ex.memory.buffer);
+    mem.set(u8, ptr);
+    mem[ptr + u8.length] = 0;
+    const outLen = ex.g2p_convert(ptr);
+    if (outLen <= 0) return text;
+    const outPtr = ex.g2p_out_ptr();
+    return dec.decode(new Uint8Array(ex.memory.buffer, outPtr, outLen));
+  }
+
+  function runTts(reading) {
+    const ex = ttsMod.exports;
+    ex.wasm_reset();
+    const u8 = enc.encode(reading);
+    const ptr = ex.wasm_alloc(u8.length + 1);
+    const mem = new Uint8Array(ex.memory.buffer);
+    mem.set(u8, ptr);
+    mem[ptr + u8.length] = 0;
+    const nSamp = ex.tts_synth(ptr);
+    if (nSamp <= 0) return null;
+    const pcmPtr = ex.tts_pcm_ptr();
+    return new Float32Array(ex.memory.buffer, pcmPtr, nSamp).slice();
+  }
+
+  function renderReading(reading) {
+    readingOut.textContent = '';
+    const trimmed = (reading || '').trim();
+    if (!trimmed) {
+      const span = document.createElement('span');
+      span.className = 'reading-empty';
+      span.textContent = '输入文本后自动显示拼音';
+      readingOut.appendChild(span);
+      return;
+    }
+    const tokens = trimmed.split(/\s+/);
+    const frag = document.createDocumentFragment();
+    tokens.forEach((tok, idx) => {
+      if (idx > 0) frag.appendChild(document.createTextNode(' '));
+      if (/^[_.,;:!?…—-]+$/.test(tok)) {
+        const sep = document.createElement('span');
+        sep.className = 'syl-sep';
+        sep.textContent = tok;
+        frag.appendChild(sep);
+        return;
+      }
+      const m = tok.match(/^([A-Za-züÜvV]+)([1-5])$/);
+      if (m) {
+        frag.appendChild(document.createTextNode(m[1]));
+        const tone = document.createElement('span');
+        tone.className = `t${m[2]}`;
+        tone.textContent = m[2];
+        frag.appendChild(tone);
+      } else {
+        frag.appendChild(document.createTextNode(tok));
+      }
+    });
+    readingOut.appendChild(frag);
+  }
+
+  function previewG2p() {
+    if (!engineReady) return;
+    if (currentG2pKey !== 'off' && loadedG2pKey !== currentG2pKey) return;
+    const raw = inputText.value.trim();
+    if (!raw) {
+      renderReading('');
+      return;
+    }
+    renderReading(runG2p(raw));
+  }
+
+  function schedulePreview() {
+    if (previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(previewG2p, 100);
+  }
+
+  function drawRoundRect(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, w * 0.5, h * 0.5);
+    if (typeof ctx.roundRect === 'function') {
+      ctx.beginPath();
+      ctx.roundRect(x, y, w, h, rad);
+      return;
+    }
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.lineTo(x + w - rad, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+    ctx.lineTo(x + w, y + h - rad);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+    ctx.lineTo(x + rad, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+    ctx.lineTo(x, y + rad);
+    ctx.quadraticCurveTo(x, y, x + rad, y);
+    ctx.closePath();
+  }
+
+  function computeEnvelope(pcm, nBars) {
+    const vals = new Float32Array(nBars);
+    if (!pcm || pcm.length === 0) {
+      for (let i = 0; i < nBars; i++) {
+        const d = Math.abs(i - (nBars - 1) * 0.5) / (nBars * 0.5);
+        vals[i] = 0.08 + 0.13 * Math.max(0, 1 - d * d);
+      }
+      return vals;
+    }
+    const step = pcm.length / nBars;
+    let maxPk = 0.001;
+    for (let i = 0; i < nBars; i++) {
+      const s = Math.floor(i * step);
+      const e = Math.min(pcm.length, Math.max(s + 1, Math.floor((i + 1) * step)));
+      let pk = 0;
+      for (let j = s; j < e; j++) {
+        const a = Math.abs(pcm[j]);
+        if (a > pk) pk = a;
+      }
+      vals[i] = pk;
+      if (pk > maxPk) maxPk = pk;
+    }
+    for (let i = 0; i < nBars; i++) {
+      const norm = vals[i] / maxPk;
+      vals[i] = Math.max(0.06, Math.pow(norm, 0.72));
+    }
+    return vals;
+  }
+
+  let cachedEnvelope = computeEnvelope(null, N_BARS);
+
+  function drawScope(values, progress = -1, pulse = null) {
+    const dpr = window.devicePixelRatio || 1;
+    const w = canvas.clientWidth || 800;
+    const h = canvas.clientHeight || 108;
+    const targetW = Math.round(w * dpr);
+    const targetH = Math.round(h * dpr);
+    if (canvas.width !== targetW || canvas.height !== targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+    }
+    ctx2d.save();
+    ctx2d.scale(dpr, dpr);
+    ctx2d.clearRect(0, 0, w, h);
+
+    // Subtle center baseline
+    ctx2d.fillStyle = 'rgba(244, 239, 231, 0.08)';
+    ctx2d.fillRect(0, Math.round(h * 0.5) - 0.5, w, 1);
+
+    const n = values.length;
+    const gap = Math.max(2, Math.min(4, w / 220));
+    const bw = Math.max(2, (w - gap * (n - 1)) / n);
+    const totalW = n * bw + (n - 1) * gap;
+    const x0 = (w - totalW) * 0.5;
+    const cy = h * 0.5;
+    const maxHalf = h * 0.43;
+
+    const hasPcm = Boolean(lastPcm && lastPcm.length > 0);
+    const isPlaying = progress >= 0 && progress <= 1;
+
+    for (let i = 0; i < n; i++) {
+      let amp = values[i];
+      if (pulse && isPlaying) {
+        amp = Math.max(0.06, Math.min(1, amp * (0.78 + 0.42 * pulse[i])));
+      }
+      const bh = Math.max(3, amp * maxHalf * 2);
+      const x = x0 + i * (bw + gap);
+      const y = cy - bh * 0.5;
+      const frac = i / Math.max(1, n - 1);
+
+      if (isPlaying) {
+        ctx2d.fillStyle = frac <= progress ? '#E89242' : 'rgba(239, 234, 224, 0.28)';
+      } else if (hasPcm) {
+        ctx2d.fillStyle = 'rgba(239, 234, 224, 0.54)';
+      } else {
+        ctx2d.fillStyle = 'rgba(239, 234, 224, 0.20)';
+      }
+      drawRoundRect(ctx2d, x, y, bw, bh, bw * 0.5);
+      ctx2d.fill();
+    }
+
+    if (isPlaying) {
+      const px = x0 + progress * totalW;
+      ctx2d.fillStyle = '#FAF7F2';
+      drawRoundRect(ctx2d, px - 1, 6, 2, h - 12, 1);
+      ctx2d.fill();
+    }
+
+    ctx2d.restore();
+  }
+
+  function drawIdleScope() {
+    canvas.classList.toggle('replayable', Boolean(lastPcm && lastPcm.length > 0));
+    drawScope(cachedEnvelope, -1, null);
+  }
+
+  function stopPlayback() {
+    if (rafId) {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+    if (activeSrc) {
+      try { activeSrc.stop(); } catch (_) {}
+      activeSrc.disconnect();
+      activeSrc = null;
+    }
+    stopBtn.disabled = true;
+    drawIdleScope();
+  }
+
+  function playPcm(pcm) {
+    stopPlayback();
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    if (!audioCtx) audioCtx = new AudioCtx();
+    if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+
+    const buf = audioCtx.createBuffer(1, pcm.length, SR);
+    buf.getChannelData(0).set(pcm);
+
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize = 256;
+    const td = new Float32Array(analyser.fftSize);
+
+    const src = audioCtx.createBufferSource();
+    src.buffer = buf;
+    src.connect(analyser);
+    analyser.connect(audioCtx.destination);
+    activeSrc = src;
+    playStartTime = audioCtx.currentTime;
+    playDuration = Math.max(0.01, pcm.length / SR);
+    stopBtn.disabled = false;
+
+    const pulse = new Float32Array(N_BARS);
+    const loop = () => {
+      if (!activeSrc) return;
+      const elapsed = Math.max(0, audioCtx.currentTime - playStartTime);
+      const progress = Math.min(1, elapsed / playDuration);
+      analyser.getFloatTimeDomainData(td);
+      let rms = 0;
+      for (let i = 0; i < td.length; i++) rms += td[i] * td[i];
+      rms = Math.sqrt(rms / td.length);
+      const level = Math.min(1, rms * 3.8);
+      for (let i = 0; i < N_BARS; i++) {
+        const tap = Math.abs(td[(i * 3) % td.length]) * 2.0;
+        const target = Math.min(1, level * 0.65 + tap * 0.45);
+        pulse[i] = pulse[i] * 0.5 + target * 0.5;
+      }
+      drawScope(cachedEnvelope, progress, pulse);
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    src.onended = () => {
+      if (activeSrc === src) {
+        activeSrc = null;
+        if (rafId) {
+          cancelAnimationFrame(rafId);
+          rafId = 0;
+        }
+        stopBtn.disabled = true;
+        drawIdleScope();
+      }
+    };
+    src.start();
+  }
+
+  function encodeWav(pcm) {
+    const dataLen = pcm.length * 2;
+    const ab = new ArrayBuffer(44 + dataLen);
+    const dv = new DataView(ab);
+    const ws = (off, s) => { for (let i = 0; i < s.length; i++) dv.setUint8(off + i, s.charCodeAt(i)); };
+    ws(0, 'RIFF'); dv.setUint32(4, 36 + dataLen, true); ws(8, 'WAVEfmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, 1, true);
+    dv.setUint32(24, SR, true); dv.setUint32(28, SR * 2, true);
+    dv.setUint16(32, 2, true); dv.setUint16(34, 16, true);
+    ws(36, 'data'); dv.setUint32(40, dataLen, true);
+    for (let i = 0; i < pcm.length; i++) {
+      const v = Math.max(-1, Math.min(1, pcm[i]));
+      dv.setInt16(44 + i * 2, Math.round(v * 32767), true);
+    }
+    return new Blob([ab], { type: 'audio/wav' });
+  }
+
+  async function selectVoice(key) {
+    if (!VOICE_META[key]) return;
+    currentVoiceKey = key;
+    syncSelectionUI();
+    if (!engineReady) return;
+    try {
+      setStatus('切换模型中…');
+      const ok = await loadVoiceModel(key);
+      if (ok && currentVoiceKey === key) setStatus('浏览器离线就绪', 'ready');
+    } catch (e) {
+      console.error(e);
+      setStatus('切换声学模型失败', 'err');
+    }
+  }
+
+  async function selectG2p(key) {
+    if (key !== 'off' && !G2P_META[key]) return;
+    currentG2pKey = key;
+    syncSelectionUI();
+    if (!engineReady) return;
+    try {
+      if (key !== 'off') setStatus('切换模型中…');
+      const ok = await loadG2pModel(key);
+      if (ok && currentG2pKey === key) {
+        setStatus('浏览器离线就绪', 'ready');
+        previewG2p();
+      }
+    } catch (e) {
+      console.error(e);
+      setStatus('切换 G2P 失败', 'err');
+    }
+  }
+
+  async function synthesizeAndPlay() {
+    const raw = inputText.value.trim();
+    if (!raw || !engineReady) return;
+    try {
+      if (loadedVoiceKey !== currentVoiceKey) {
+        setStatus('切换模型中…');
+        const ok = await loadVoiceModel(currentVoiceKey);
+        if (!ok) return;
+        setStatus('浏览器离线就绪', 'ready');
+      }
+      if (loadedG2pKey !== currentG2pKey) {
+        setStatus('切换模型中…');
+        const ok = await loadG2pModel(currentG2pKey);
+        if (!ok) return;
+        setStatus('浏览器离线就绪', 'ready');
+      }
+    } catch (e) {
+      console.error(e);
+      setStatus('模型加载失败', 'err');
+      return;
+    }
+
+    const t0 = performance.now();
+    const reading = runG2p(raw);
+    const t1 = performance.now();
+    renderReading(reading);
+    const pcm = runTts(reading);
+    const t2 = performance.now();
+    if (!pcm || pcm.length === 0) {
+      perfText.textContent = '合成失败，请检查输入文本或拼音格式。';
+      return;
+    }
+
+    lastPcm = pcm;
+    cachedEnvelope = computeEnvelope(pcm, N_BARS);
+    dlBtn.disabled = false;
+
+    const durSec = pcm.length / SR;
+    const totalMs = Math.max(0.1, t2 - t0);
+    const g2pMs = t1 - t0;
+    const ttsMs = t2 - t1;
+    const rtSpeed = Math.round((durSec * 1000) / totalMs);
+    const g2pLabel = g2pMs < 0.05 ? '&lt; 0.1' : g2pMs.toFixed(1);
+    if (currentG2pKey === 'off') {
+      perfText.innerHTML =
+        `合成 <strong>${ttsMs.toFixed(0)} 毫秒</strong> · 音频 <strong>${durSec.toFixed(2)} 秒</strong> <span class="nowrap">（<span class="hl">${rtSpeed}</span> 倍实时速度）</span>`;
+    } else {
+      perfText.innerHTML =
+        `拼音 <strong>${g2pLabel} 毫秒</strong> · 合成 <strong>${ttsMs.toFixed(0)} 毫秒</strong> · 音频 <strong>${durSec.toFixed(2)} 秒</strong> <span class="nowrap">（<span class="hl">${rtSpeed}</span> 倍实时速度）</span>`;
+    }
+    playPcm(pcm);
+  }
+
+  function syncPresetHighlight() {
+    const val = inputText.value.trim();
+    document.querySelectorAll('#presets .chip').forEach((chip) => {
+      chip.classList.toggle('active', (chip.dataset.text || '') === val);
+    });
+  }
+
+  async function init() {
+    updateCompareBars();
+    drawIdleScope();
+    try {
+      await Promise.all([
+        loadVoiceModel(currentVoiceKey),
+        loadG2pModel(currentG2pKey),
+      ]);
+      engineReady = true;
+      speakBtn.disabled = false;
+      setStatus('浏览器离线就绪', 'ready');
+      previewG2p();
+      refreshModelHeads();
+    } catch (e) {
+      console.error(e);
+      setStatus('加载失败', 'err');
+      readingOut.innerHTML = '<span class="reading-empty">引擎或模型加载失败，请通过 HTTP 服务访问本页面。</span>';
+    }
+  }
+
+  // Events
+  document.querySelectorAll('#tierGroup .tier-card').forEach((btn) => {
+    btn.addEventListener('click', () => selectVoice(btn.dataset.voice));
+  });
+
+  document.querySelectorAll('.compare-list button.bar-row[data-voice]').forEach((btn) => {
+    btn.addEventListener('click', () => selectVoice(btn.dataset.voice));
+  });
+
+  document.querySelectorAll('#g2pGroup .seg-btn').forEach((btn) => {
+    btn.addEventListener('click', () => selectG2p(btn.dataset.g2p));
+  });
+
+  document.querySelectorAll('#presets .chip').forEach((chip) => {
+    chip.addEventListener('click', () => {
+      inputText.value = chip.dataset.text || '';
+      syncPresetHighlight();
+      previewG2p();
+      if (engineReady) synthesizeAndPlay();
+    });
+  });
+
+  inputText.addEventListener('input', () => {
+    syncPresetHighlight();
+    schedulePreview();
+  });
+
+  inputText.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter' && engineReady) {
+      e.preventDefault();
+      synthesizeAndPlay();
+    }
+  });
+
+  speakBtn.addEventListener('click', synthesizeAndPlay);
+  stopBtn.addEventListener('click', stopPlayback);
+
+  dlBtn.addEventListener('click', () => {
+    if (!lastPcm) return;
+    const blob = encodeWav(lastPcm);
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `zhima-tts-${currentVoiceKey}.wav`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  });
+
+  canvas.addEventListener('click', () => {
+    if (lastPcm && lastPcm.length > 0) playPcm(lastPcm);
+  });
+
+  window.addEventListener('resize', drawIdleScope);
+
+  init();
+})();
+</script>
+</body>
+</html>
