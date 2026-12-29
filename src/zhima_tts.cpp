@@ -614,22 +614,90 @@ static void compute_dct_pinv(int K, int M, double* Bpinv) {
 }
 #endif
 
+static void build_analytic_spectral_prior_raw_dyn(double (*sh_s)[64], double (*sh_e)[64], double (*sn)[32]) {
+    double sh_base[VOCAB][64];
+    build_analytic_spectral_prior_raw(sh_base, sn);
+    double mel_max = std::log1p(12000.0 / 700.0);
+    auto hz_to_mn = [&](double hz) { return std::log1p(hz / 700.0) / mel_max; };
+    auto bump = [&](double hz, double c_hz, double bw, double amp) {
+        double d = (hz_to_mn(hz) - hz_to_mn(c_hz)) / bw;
+        return amp * std::exp(-0.5 * d * d);
+    };
+    double hz_h[64], mh_n[64];
+    for (int m = 0; m < 64; m++) { hz_h[m] = 700.0 * std::expm1(mel_max * m / 63.0); mh_n[m] = (double)m / 63.0; }
+
+    // Center sh_base first (matches Python build_analytic_spectral_prior_mel)
+    double base_mu[64];
+    for (int m = 0; m < 64; m++) {
+        double s = 0; for (int id = 0; id < VOCAB; id++) s += sh_base[id][m];
+        base_mu[m] = s / (double)VOCAB;
+        for (int id = 0; id < VOCAB; id++) {
+            sh_base[id][m] -= base_mu[m];
+            sh_s[id][m] = sh_base[id][m];
+            sh_e[id][m] = sh_base[id][m];
+        }
+    }
+
+    // Nasal coda end templates (-n alveolar, -ng velar) centered by same base_mu
+    double nas_n[64], nas_ng[64];
+    for (int m = 0; m < 64; m++) {
+        double comm = (1.1 - 5.2 * mh_n[m]) + bump(hz_h[m], 290.0, 0.08, 1.8) - base_mu[m];
+        nas_n[m]  = comm + bump(hz_h[m], 320.0, 0.070, 1.5) + bump(hz_h[m], 1550.0, 0.080, 1.1) + bump(hz_h[m], 2600.0, 0.085, 0.55);
+        nas_ng[m] = comm + bump(hz_h[m], 340.0, 0.070, 1.5) + bump(hz_h[m], 1050.0, 0.080, 1.1) + bump(hz_h[m], 2500.0, 0.085, 0.55);
+    }
+
+    // 13 compound finals (38..50): ai ei ao ou ia ie ua uo ve iao iou uai uei
+    struct Pair3 { uint8_t id, v1, v2; };
+    static const Pair3 COMPS[13] = {
+        {38,ID_A,ID_I}, {39,ID_E,ID_I}, {40,ID_A,ID_U}, {41,ID_O,ID_U},
+        {42,ID_I,ID_A}, {43,ID_I,ID_E}, {44,ID_U,ID_A}, {45,ID_U,ID_O}, {46,ID_V,ID_E},
+        {47,ID_I,ID_O}, {48,ID_I,ID_U}, {49,ID_U,ID_I}, {50,ID_U,ID_I},
+    };
+    for (int i = 0; i < 13; i++) {
+        int id = COMPS[i].id, v1 = COMPS[i].v1, v2 = COMPS[i].v2;
+        for (int m = 0; m < 64; m++) { sh_s[id][m] = sh_base[v1][m]; sh_e[id][m] = sh_base[v2][m]; }
+    }
+
+    // 16 nasal finals (51..66): an en in vn ian uan van uen | ang eng ing ong iang uang iong ueng
+    struct NasSpec { uint8_t id, v1, is_ng; };
+    static const NasSpec NASS[16] = {
+        {51,ID_A,0},{52,ID_E,0},{53,ID_I,0},{54,ID_V,0},{55,ID_E,0},{56,ID_A,0},{57,ID_E,0},{58,ID_E,0},
+        {59,ID_A,1},{60,ID_E,1},{61,ID_I,1},{62,ID_U,1},{63,ID_A,1},{64,ID_A,1},{65,ID_V,1},{66,ID_E,1},
+    };
+    for (int i = 0; i < 16; i++) {
+        int id = NASS[i].id, v1 = NASS[i].v1;
+        const double* end_t = NASS[i].is_ng ? nas_ng : nas_n;
+        for (int m = 0; m < 64; m++) { sh_s[id][m] = sh_base[v1][m]; sh_e[id][m] = end_t[m]; }
+    }
+
+    // Shared centering across sh_s and sh_e
+    for (int m = 0; m < 64; m++) {
+        double mu = 0;
+        for (int id = 0; id < VOCAB; id++) mu += 0.5 * (sh_s[id][m] + sh_e[id][m]);
+        mu /= (double)VOCAB;
+        for (int id = 0; id < VOCAB; id++) { sh_s[id][m] -= mu; sh_e[id][m] -= mu; }
+    }
+}
+
 #ifndef AWA_ONLY_A26
-static void build_analytic_spectral_prior(int ch, int cn, Vec<float>& prior_h, Vec<float>& prior_n) {
+static void build_analytic_spectral_prior_dyn(int ch, int cn, Vec<float>& prior_h_s, Vec<float>& prior_h_e, Vec<float>& prior_n) {
     double Bh_pinv[32 * 64], Bn_pinv[16 * 32];
     compute_dct_pinv(ch, 64, Bh_pinv); compute_dct_pinv(cn, 32, Bn_pinv);
-    auto sh = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
+    auto sh_s = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
+    auto sh_e = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
     auto sn = (double(*)[32])std::malloc(sizeof(double) * VOCAB * 32);
-    build_analytic_spectral_prior_raw(sh, sn);
-    prior_h.resize(VOCAB * ch); prior_n.resize(VOCAB * cn);
+    build_analytic_spectral_prior_raw_dyn(sh_s, sh_e, sn);
+    prior_h_s.resize(VOCAB * ch); prior_h_e.resize(VOCAB * ch); prior_n.resize(VOCAB * cn);
     for (int k = 0; k < ch; k++) {
         double mean = 0;
         for (int id = 0; id < VOCAB; id++) {
-            double acc = 0; for (int m = 0; m < 64; m++) acc += sh[id][m] * Bh_pinv[k * 64 + m];
-            prior_h[id * ch + k] = (float)acc; mean += acc;
+            double as = 0, ae = 0;
+            for (int m = 0; m < 64; m++) { as += sh_s[id][m] * Bh_pinv[k * 64 + m]; ae += sh_e[id][m] * Bh_pinv[k * 64 + m]; }
+            prior_h_s[id * ch + k] = (float)as; prior_h_e[id * ch + k] = (float)ae;
+            mean += 0.5 * (as + ae);
         }
         mean /= VOCAB;
-        for (int id = 0; id < VOCAB; id++) prior_h[id * ch + k] -= (float)mean;
+        for (int id = 0; id < VOCAB; id++) { prior_h_s[id * ch + k] -= (float)mean; prior_h_e[id * ch + k] -= (float)mean; }
     }
     for (int k = 0; k < cn; k++) {
         double mean = 0;
@@ -640,26 +708,28 @@ static void build_analytic_spectral_prior(int ch, int cn, Vec<float>& prior_h, V
         mean /= VOCAB;
         for (int id = 0; id < VOCAB; id++) prior_n[id * cn + k] -= (float)mean;
     }
-    std::free(sh); std::free(sn);
+    std::free(sh_s); std::free(sh_e); std::free(sn);
 }
 #endif
 
-static void build_analytic_spectral_prior_mel(Vec<float>& prior_sh64, Vec<float>& prior_sn32) {
-    auto sh = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
+static void build_analytic_spectral_prior_mel_dyn(Vec<float>& prior_sh64_s, Vec<float>& prior_sh64_e, Vec<float>& prior_sn32) {
+    auto sh_s = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
+    auto sh_e = (double(*)[64])std::malloc(sizeof(double) * VOCAB * 64);
     auto sn = (double(*)[32])std::malloc(sizeof(double) * VOCAB * 32);
-    build_analytic_spectral_prior_raw(sh, sn);
-    prior_sh64.resize(VOCAB * 64); prior_sn32.resize(VOCAB * 32);
+    build_analytic_spectral_prior_raw_dyn(sh_s, sh_e, sn);
+    prior_sh64_s.resize(VOCAB * 64); prior_sh64_e.resize(VOCAB * 64); prior_sn32.resize(VOCAB * 32);
     for (int m = 0; m < 64; m++) {
-        double mean = 0; for (int id = 0; id < VOCAB; id++) mean += sh[id][m];
-        mean /= (double)VOCAB;
-        for (int id = 0; id < VOCAB; id++) prior_sh64[id * 64 + m] = (float)(sh[id][m] - mean);
+        for (int id = 0; id < VOCAB; id++) {
+            prior_sh64_s[id * 64 + m] = (float)sh_s[id][m];
+            prior_sh64_e[id * 64 + m] = (float)sh_e[id][m];
+        }
     }
     for (int m = 0; m < 32; m++) {
         double mean = 0; for (int id = 0; id < VOCAB; id++) mean += sn[id][m];
         mean /= (double)VOCAB;
         for (int id = 0; id < VOCAB; id++) prior_sn32[id * 32 + m] = (float)(sn[id][m] - mean);
     }
-    std::free(sh); std::free(sn);
+    std::free(sh_s); std::free(sh_e); std::free(sn);
 }
 
 static void apply_vtln_4b_inplace(Vec<float>& tbl, int F_bins, float warp, float tilt, float curve, float fq) {
@@ -760,7 +830,7 @@ struct Model {
     float base_dur[N_BASE], bd67[VOCAB], art[VOCAB][N_ART];
     Vec<float> in_proj, dw, w1, w2, gb_u, gb_v, gb, pos, out_v, out_n, dur_w, f0_h, f0_d;
     Vec<float> dw_T, w1_T, w2_act, out_v_T, out_n_T;
-    Vec<float> prior_h, prior_n, prior_sh64, prior_sn32;
+    Vec<float> prior_h_s, prior_h_e, prior_n, prior_sh64_s, prior_sh64_e, prior_sn32;
 #ifndef AWA_ONLY_A26
     Vec<float> edw, ew1, ew2, ddw, dw1, dw2, edw_T, ew1_T, ew2_act, ddw_T, dw1_T, dw2_act;
 #endif
@@ -956,8 +1026,9 @@ struct Model {
             use_prior_dur_raw = true;
             fold_default_dur_prior(alpha_pros[1], bd67, dur_lin);
             fold_mcep_ac_dc(c.ch, c.cn, mcep_ac.d, mcep_dc, mcep_mean);
-            build_analytic_spectral_prior_mel(prior_sh64, prior_sn32);
-            apply_vtln_4b_inplace(prior_sh64, 64, vt_warp, vt_tilt, vt_curve, vt_fq);
+            build_analytic_spectral_prior_mel_dyn(prior_sh64_s, prior_sh64_e, prior_sn32);
+            apply_vtln_4b_inplace(prior_sh64_s, 64, vt_warp, vt_tilt, vt_curve, vt_fq);
+            apply_vtln_4b_inplace(prior_sh64_e, 64, vt_warp, vt_tilt, vt_curve, vt_fq);
             apply_vtln_4b_inplace(prior_sn32, 32, vt_warp * 0.6f, vt_tilt * 0.4f, vt_curve * 0.4f, 1.0f + 0.5f * (vt_fq - 1.0f));
             has_coart_prior = true; has_spring_prior = true;
             finalize_fast_weights();
@@ -1045,7 +1116,7 @@ struct Model {
             use_prior_dur_raw = true;
             fold_default_dur_prior(alpha_pros[1], bd67, dur_lin);
             fold_mcep_ac_dc(c.ch, c.cn, mcep_ac.d, mcep_dc, mcep_mean);
-            build_analytic_spectral_prior_mel(prior_sh64, prior_sn32);
+            build_analytic_spectral_prior_mel_dyn(prior_sh64_s, prior_sh64_e, prior_sn32);
             has_coart_prior = true;
             finalize_fast_weights();
             return true;
@@ -1113,7 +1184,7 @@ struct Model {
                 in_proj[(N_ART+i)*D+d] = s;
             }
             fold_mcep_ac_dc(c.ch, c.cn, mcep_ac.d, mcep_dc, mcep_mean);
-            build_analytic_spectral_prior(c.ch, c.cn, prior_h, prior_n);
+            build_analytic_spectral_prior_dyn(c.ch, c.cn, prior_h_s, prior_h_e, prior_n);
             has_prior = true;
             finalize_fast_weights();
             return true;
@@ -1267,18 +1338,18 @@ static bool synthesize_pcm(const Model& M, const char* text, Vec<float>& pcm) {
 #endif
         awa_run_stack(hd.d, r_buf.d, T, D, M.dh_act, M.c.dk, M.c.el, M.c.dl, nl, M.gb.d, M.dw_T.d, M.w1_T.d, M.w2_act.d);
 
-    // Mandarin 5-level Chao tone Bezier F0 prior + learned residual
+    // Mandarin 5-level Chao tone Bezier F0 prior (BZNSYP calibrated with tone coarticulation)
     Vec<float> f0_q; f0_q.resize(L * 3);
     for (int i = 0; i < L; i++) {
         const float* p = pros.d + i * N_PROS;
         float t1 = p[1], t2 = p[2], t3 = p[3], t4 = p[4], t5 = p[5];
-        float pre_p = p[12], prev_hi = p[13];
-        float decl = -0.12f * p[6] - 0.06f * p[9];
-        float qr = 0.28f * p[10];
+        float pre_p = p[12], prev_hi = p[13], next_hi = p[14];
+        float decl = -0.22f * p[6] - 0.08f * pre_p;
+        float qr = 0.25f * p[10];
         float ap0 = M.has_coart_prior ? M.alpha_pros[0] : 1.0f;
-        float pr0 = decl + 0.22f * t1 - 0.10f * t2 - 0.16f * t3 + 0.28f * t4 + (0.04f * prev_hi - 0.04f) * t5;
-        float pr1 = decl + 0.22f * t1 + 0.04f * t2 - 0.34f * t3 + 0.02f * t4 + (-0.06f - 0.02f * prev_hi) * t5 + 0.35f * qr;
-        float pr2 = decl + 0.20f * t1 + 0.24f * t2 + (-0.18f + 0.22f * pre_p) * t3 - 0.32f * t4 - 0.14f * t5 + qr;
+        float pr0 = decl + 0.16f * t1 - 0.09f * t2 - 0.05f * t3 + 0.17f * t4 - 0.02f * t5 + 0.068f * prev_hi - 0.018f * next_hi;
+        float pr1 = decl + 0.24f * t1 - 0.07f * t2 - 0.19f * t3 + 0.16f * t4 + 0.01f * t5 + 0.044f * prev_hi - 0.028f * next_hi + 0.35f * qr;
+        float pr2 = decl + 0.27f * t1 + 0.06f * t2 - 0.27f * t3 + 0.07f * t4 + 0.01f * t5 + 0.025f * prev_hi - 0.027f * next_hi + qr;
         float prs[3] = { ap0 * pr0, ap0 * pr1, ap0 * pr2 };
         for (int k = 0; k < 3; k++) {
             float s = prs[k];
@@ -1315,17 +1386,17 @@ static bool synthesize_pcm(const Model& M, const char* text, Vec<float>& pcm) {
     pcm.resize(T * HOP);
     Vec<float> spec_h, spec_n; spec_h.resize(T * N_BINS_H); spec_n.resize(T * N_BINS_N);
 #ifdef AWA_ONLY_A26
-    awa_project_spec_coart(hd.d, ids.d, ix.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
-                           M.prior_sh64.d, M.prior_sn32.d, M.alpha_prior, M.has_spring_prior,
+    awa_project_spec_coart(hd.d, ids.d, ix.d, x_r0.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
+                           M.prior_sh64_s.d, M.prior_sh64_e.d, M.prior_sn32.d, M.alpha_prior, M.has_spring_prior,
                            M.Bh64.d, M.Bn32.d, M.hi0, M.hfr, M.ni0, M.nfr, spec_h.d, spec_n.d);
 #else
     if (M.has_coart_prior) {
-        awa_project_spec_coart(hd.d, ids.d, ix.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
-                               M.prior_sh64.d, M.prior_sn32.d, M.alpha_prior, M.has_spring_prior,
+        awa_project_spec_coart(hd.d, ids.d, ix.d, x_r0.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
+                               M.prior_sh64_s.d, M.prior_sh64_e.d, M.prior_sn32.d, M.alpha_prior, M.has_spring_prior,
                                M.Bh64.d, M.Bn32.d, M.hi0, M.hfr, M.ni0, M.nfr, spec_h.d, spec_n.d);
     } else {
-        awa_project_spec_mcep(hd.d, ids.d, ix.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
-                              M.prior_h.d, M.prior_n.d, M.alpha_prior, M.has_prior,
+        awa_project_spec_mcep(hd.d, ids.d, ix.d, x_r0.d, T, D, ch, cn, M.out_v_T.d, M.out_n_T.d, M.mcep_mean,
+                              M.prior_h_s.d, M.prior_h_e.d, M.prior_n.d, M.alpha_prior, M.has_prior,
                               M.Bh.d, M.Bn.d, spec_h.d, spec_n.d);
     }
 #endif

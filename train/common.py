@@ -40,7 +40,9 @@ from zh_phonemes import (
     VOCAB,
     VOICED_INITIAL_IDS,
     build_analytic_spectral_prior,
+    build_analytic_spectral_prior_dyn,
     build_analytic_spectral_prior_mel,
+    build_analytic_spectral_prior_mel_dyn,
     build_articulatory_matrix,
     build_duration_prior,
     build_phoneme_factor_matrix,
@@ -334,22 +336,42 @@ def vocode_breathy(
         return np.zeros(0, dtype=np.float32)
 
     f0_log = np.log(np.clip(200.0 * np.exp(logf0), 50.0, 1100.0))
-    f0_next = np.concatenate([f0_log[1:], f0_log[-1:]])
-    frac = np.arange(HOP, dtype=np.float64)[None, :] / HOP
-    f_inst = np.exp(f0_log[:, None] + (f0_next - f0_log)[:, None] * frac).reshape(-1)
-
-    phase = np.cumsum(f_inst / SR)
-    phase -= np.floor(phase)
-    th = 2.0 * np.pi * phase
-    h = np.maximum(0.47 * SR / f_inst, 1.0)
-    n_harm = np.floor(h)
-    d = 2.0 * np.sin(th / 2.0)
-    s = np.where(
-        np.abs(d) < 1e-6,
-        n_harm,
-        np.sin((n_harm + 0.5) * th) / np.where(np.abs(d) < 1e-6, 1.0, d) - 0.5,
-    )
-    pulse = (s + (h - n_harm) * np.cos((n_harm + 1.0) * th)) * np.sqrt(2.0 / h)
+    # Deterministic SplitMix32 micro-jitter (±0.30% per glottal cycle, matches C++ awa_vocode_tier3)
+    n_samp = t_all * HOP
+    pulse = np.empty(n_samp, dtype=np.float64)
+    ph = 0.0
+    j_st = 0x12345678
+    j_mul = 1.0
+    inv_sr = 1.0 / SR
+    nyq_h = 0.47 * SR
+    two_pi = 2.0 * np.pi
+    for t in range(t_all):
+        fa = math.exp(f0_log[t])
+        fb = math.exp(f0_log[t + 1 if t + 1 < t_all else t_all - 1])
+        f = fa
+        fr = math.exp(math.log(fb / fa) / HOP)
+        base = t * HOP
+        for j in range(HOP):
+            ph += f * j_mul * inv_sr
+            if ph >= 1.0:
+                ph -= 1.0
+                j_st = (j_st + 0x9E3779B9) & 0xFFFFFFFF
+                z = j_st
+                z = ((z ^ (z >> 16)) * 0x85EBCA6B) & 0xFFFFFFFF
+                z = ((z ^ (z >> 13)) * 0xC2B2AE35) & 0xFFFFFFFF
+                z = (z ^ (z >> 16)) & 0xFFFFFFFF
+                u = ((z - 0x100000000) if z >= 0x80000000 else z) / 2147483648.0
+                j_mul = 1.0 + 0.0030 * u
+            th = two_pi * ph
+            h = nyq_h / f
+            if h < 1.0:
+                h = 1.0
+            nh = math.floor(h)
+            s0 = math.sin(0.5 * th)
+            d = 2.0 * s0
+            s = nh if abs(d) < 1e-6 else (math.sin((nh + 0.5) * th) / d - 0.5)
+            pulse[base + j] = (s + (h - nh) * math.cos((nh + 1.0) * th)) * math.sqrt(2.0 / h)
+            f *= fr
 
     n_harm_frames = len(pulse) // 128 + 3
     j_idx = np.arange(n_harm_frames)
@@ -530,7 +552,21 @@ class StratifiedAcousticCache:
         self.ids = c["ids"].to(device, dtype=torch.long)
         self.raw = c["raw"].to(device, dtype=torch.float32)
         self.d = c["d"].to(device, dtype=torch.long)
-        self.f0 = c["f0"].to(device, dtype=torch.float32)
+        # Clean isolated single-frame F0 octave glitches (>0.45 log-Hz from both neighbors)
+        f0_np = c["f0"].numpy().astype(np.float32, copy=True)
+        n_clean = 0
+        for u in range(self.n_total):
+            s0, s1 = int(self.f_off[u]), int(self.f_off[u + 1])
+            if s1 - s0 >= 3:
+                seg = f0_np[s0:s1]
+                d1 = np.abs(seg[1:-1] - seg[:-2])
+                d2 = np.abs(seg[1:-1] - seg[2:])
+                bad = (d1 > 0.45) & (d2 > 0.45)
+                if np.any(bad):
+                    idx_b = np.where(bad)[0] + 1
+                    seg[idx_b] = 0.5 * (seg[idx_b - 1] + seg[idx_b + 1])
+                    n_clean += len(idx_b)
+        self.f0 = torch.from_numpy(f0_np).to(device, dtype=torch.float32)
 
         ids_np = c["ids"].numpy()
         tones_np = c["tones"].numpy() if "tones" in c else c["pit"].numpy()

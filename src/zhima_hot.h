@@ -31,10 +31,12 @@ void awa_run_stack(float* __restrict h, float* __restrict r_buf,
 
 #if AWA_VOCODER_TIER == 3
 void awa_project_spec_coart(const float* __restrict hd, const int* __restrict ids, const int* __restrict ix,
+                            const float* __restrict x_r0,
                             int T, int D, int ch, int cn,
                             const float* __restrict out_v_T, const float* __restrict out_n_T,
                             const float* __restrict mcep_mean,
-                            const float* __restrict prior_sh64, const float* __restrict prior_sn32,
+                            const float* __restrict prior_sh64_s, const float* __restrict prior_sh64_e,
+                            const float* __restrict prior_sn32,
                             const float alpha_prior[2], bool has_spring_prior,
                             const float* __restrict Bh64, const float* __restrict Bn32,
                             const int* __restrict hi0, const float* __restrict hfr,
@@ -42,10 +44,12 @@ void awa_project_spec_coart(const float* __restrict hd, const int* __restrict id
                             float* __restrict spec_h, float* __restrict spec_n);
 
 void awa_project_spec_mcep(const float* __restrict hd, const int* __restrict ids, const int* __restrict ix,
+                           const float* __restrict x_r0,
                            int T, int D, int ch, int cn,
                            const float* __restrict out_v_T, const float* __restrict out_n_T,
                            const float* __restrict mcep_mean,
-                           const float* __restrict prior_h, const float* __restrict prior_n,
+                           const float* __restrict prior_h_s, const float* __restrict prior_h_e,
+                           const float* __restrict prior_n,
                            const float alpha_prior[2], bool has_prior,
                            const float* __restrict Bh, const float* __restrict Bn,
                            float* __restrict spec_h, float* __restrict spec_n);

@@ -8,5 +8,6 @@ __pycache__/
 *.o
 *.dSYM/
 models/wav_*/
+models/teacher_*.pt
 *.wav
 .DS_Store

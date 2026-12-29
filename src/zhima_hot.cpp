@@ -325,10 +325,12 @@ static void postprocess_level(float* __restrict out, int n_samp, int end0, int e
 #if AWA_VOCODER_TIER == 3
 // ---------------- 3A. Tier 3 SIMD Spectrum Projection ----------------
 void awa_project_spec_coart(const float* __restrict hd, const int* __restrict ids, const int* __restrict ix,
+                            const float* __restrict x_r0,
                             int T, int D, int ch, int cn,
                             const float* __restrict out_v_T, const float* __restrict out_n_T,
                             const float* __restrict mcep_mean,
-                            const float* __restrict prior_sh64, const float* __restrict prior_sn32,
+                            const float* __restrict prior_sh64_s, const float* __restrict prior_sh64_e,
+                            const float* __restrict prior_sn32,
                             const float alpha_prior[2], bool has_spring_prior,
                             const float* __restrict Bh64, const float* __restrict Bn32,
                             const int* __restrict hi0, const float* __restrict hfr,
@@ -351,17 +353,34 @@ void awa_project_spec_coart(const float* __restrict hd, const int* __restrict id
             for (int d = 0; d < D; d++) s += hdt[d] * wk[d];
             zn[k] = s + mcep_mean[ch + k];
         }
-        int f0 = ids[ix[t > 1 ? t - 2 : 0]];
-        int f1 = ids[ix[t > 0 ? t - 1 : 0]];
-        int f2 = ids[ix[t]];
-        int f3 = ids[ix[t + 1 < T ? t + 1 : T - 1]];
-        int f4 = ids[ix[t + 2 < T ? t + 2 : T - 1]];
+        int t0 = t > 1 ? t - 2 : 0;
+        int t1 = t > 0 ? t - 1 : 0;
+        int t2 = t;
+        int t3 = t + 1 < T ? t + 1 : T - 1;
+        int t4 = t + 2 < T ? t + 2 : T - 1;
+        int f0 = ids[ix[t0]], f1 = ids[ix[t1]], f2 = ids[ix[t2]], f3 = ids[ix[t3]], f4 = ids[ix[t4]];
+        auto smooth_w = [&](int idx) -> float { float r = x_r0[idx]; return r * r * (3.0f - 2.0f * r); };
+        float w0 = smooth_w(t0), w1 = smooth_w(t1), w2 = smooth_w(t2), w3 = smooth_w(t3), w4 = smooth_w(t4);
         const float* ck = has_spring_prior ? SPRING_K[phoneme_spring_cls(f2)] : COART_K;
 
-        const float *p0 = prior_sh64 + f0 * 64, *p1 = prior_sh64 + f1 * 64, *p2 = prior_sh64 + f2 * 64,
-                    *p3 = prior_sh64 + f3 * 64, *p4 = prior_sh64 + f4 * 64;
+        const float *ps0 = prior_sh64_s + f0 * 64, *pe0 = prior_sh64_e + f0 * 64;
+        const float *ps1 = prior_sh64_s + f1 * 64, *pe1 = prior_sh64_e + f1 * 64;
+        const float *ps2 = prior_sh64_s + f2 * 64, *pe2 = prior_sh64_e + f2 * 64;
+        const float *ps3 = prior_sh64_s + f3 * 64, *pe3 = prior_sh64_e + f3 * 64;
+        const float *ps4 = prior_sh64_s + f4 * 64, *pe4 = prior_sh64_e + f4 * 64;
         const float c0 = ap0 * ck[0], c1 = ap0 * ck[1], c2 = ap0 * ck[2], c3 = ap0 * ck[3], c4 = ap0 * ck[4];
-        for (int m = 0; m < 64; m++) sh64[m] = c0 * p0[m] + c1 * p1[m] + c2 * p2[m] + c3 * p3[m] + c4 * p4[m];
+        const float c0s = c0 * (1.0f - w0), c0e = c0 * w0;
+        const float c1s = c1 * (1.0f - w1), c1e = c1 * w1;
+        const float c2s = c2 * (1.0f - w2), c2e = c2 * w2;
+        const float c3s = c3 * (1.0f - w3), c3e = c3 * w3;
+        const float c4s = c4 * (1.0f - w4), c4e = c4 * w4;
+        for (int m = 0; m < 64; m++) {
+            sh64[m] = (c0s * ps0[m] + c0e * pe0[m])
+                    + (c1s * ps1[m] + c1e * pe1[m])
+                    + (c2s * ps2[m] + c2e * pe2[m])
+                    + (c3s * ps3[m] + c3e * pe3[m])
+                    + (c4s * ps4[m] + c4e * pe4[m]);
+        }
         for (int k = 0; k < ch; k++) {
             float z = zh[k];
             const float* __restrict bk = Bh64 + k * 64;
@@ -391,10 +410,12 @@ void awa_project_spec_coart(const float* __restrict hd, const int* __restrict id
 
 #ifndef AWA_ONLY_A26
 void awa_project_spec_mcep(const float* __restrict hd, const int* __restrict ids, const int* __restrict ix,
+                           const float* __restrict x_r0,
                            int T, int D, int ch, int cn,
                            const float* __restrict out_v_T, const float* __restrict out_n_T,
                            const float* __restrict mcep_mean,
-                           const float* __restrict prior_h, const float* __restrict prior_n,
+                           const float* __restrict prior_h_s, const float* __restrict prior_h_e,
+                           const float* __restrict prior_n,
                            const float alpha_prior[2], bool has_prior,
                            const float* __restrict Bh, const float* __restrict Bn,
                            float* __restrict spec_h, float* __restrict spec_n) {
@@ -403,11 +424,14 @@ void awa_project_spec_mcep(const float* __restrict hd, const int* __restrict ids
     for (int t = 0; t < T; t++) {
         const float* __restrict hdt = hd + t * D;
         int fid = ids[ix[t]];
+        float r = x_r0[t];
+        float wd = r * r * (3.0f - 2.0f * r);
         for (int k = 0; k < ch; k++) {
             const float* __restrict wk = out_v_T + k * D;
             float s = 0.0f;
             for (int d = 0; d < D; d++) s += hdt[d] * wk[d];
-            zh[k] = s + mcep_mean[k] + (has_prior ? ap0 * prior_h[fid * ch + k] : 0.0f);
+            float pr = has_prior ? ap0 * ((1.0f - wd) * prior_h_s[fid * ch + k] + wd * prior_h_e[fid * ch + k]) : 0.0f;
+            zh[k] = s + mcep_mean[k] + pr;
         }
         for (int k = 0; k < cn; k++) {
             const float* __restrict wk = out_n_T + k * D;
@@ -676,11 +700,13 @@ void awa_vocode_tier3(const float* __restrict logf0, const float* __restrict spe
         f0_hz[t] = hz;
     }
 
-    // 1. Glottal pulse written directly into pad[h_h .. h_h + n_samp) (ZERO extra pulse buffer + 2-sincos trig identity!)
+    // 1. Glottal pulse with deterministic SplitMix32 micro-jitter (±0.30% per cycle, reduces metallic buzz)
     std::memset(pad, 0, (size_t)h_h * sizeof(float));
     std::memset(pad + h_h + n_samp, 0, (size_t)(pad_len - h_h - n_samp) * sizeof(float));
     float* __restrict pulse = pad + h_h;
     float ph = 0.0f;
+    uint32_t j_st = 0x12345678u;
+    float j_mul = 1.0f;
     constexpr float INV_SR = 1.0f / (float)SR;
     constexpr float NYQ_H = 0.47f * (float)SR;
     for (int t = 0; t < T; t++) {
@@ -689,8 +715,17 @@ void awa_vocode_tier3(const float* __restrict logf0, const float* __restrict spe
         float fr = fast_expf(fast_logf(fb / fa) * (1.0f / (float)HOP));
         float* __restrict pt = pulse + t * HOP;
         for (int j = 0; j < HOP; j++) {
-            ph += f * INV_SR;
-            if (ph >= 1.0f) ph -= 1.0f;
+            ph += f * j_mul * INV_SR;
+            if (ph >= 1.0f) {
+                ph -= 1.0f;
+                j_st += 0x9E3779B9u;
+                uint32_t z = j_st;
+                z = (z ^ (z >> 16)) * 0x85EBCA6Bu;
+                z = (z ^ (z >> 13)) * 0xC2B2AE35u;
+                z ^= (z >> 16);
+                float u = (float)(int32_t)z * (1.0f / 2147483648.0f);
+                j_mul = 1.0f + 0.0030f * u;
+            }
             float th = TWO_PIF * ph;
             float h = NYQ_H / f; if (h < 1.0f) h = 1.0f;
             float nh = __builtin_floorf(h);

@@ -340,20 +340,18 @@ def compute_prosody_v2_np(ids: np.ndarray, tones: np.ndarray) -> np.ndarray:
 def mandarin_f0_prior(pros: "torch.Tensor") -> "torch.Tensor":
     """Zero-byte deterministic Mandarin 5-level Chao tone Bezier F0 prior -> (B, L, 3).
 
-    T1 (55): high level    (+0.22, +0.22, +0.20)
-    T2 (35): mid rising    (-0.10, +0.04, +0.24)
-    T3 (214 / half-3rd):   (-0.16, -0.34, -0.18 + 0.22 * pre_pause)
-    T4 (51): sharp falling (+0.28, +0.02, -0.32)
-    T5 (neutral): mid-low gentle decay driven by prev tone end-height (pros[..., 13])
+    Calibrated on BZNSYP connected speech with carryover (prev_hi) & anticipatory (next_hi)
+    tone coarticulation and natural utterance declination (0-byte val RMSE: 273c, r=0.74).
     """
     t1, t2, t3, t4, t5 = pros[..., 1], pros[..., 2], pros[..., 3], pros[..., 4], pros[..., 5]
     pre_p = pros[..., 12]
     prev_hi = pros[..., 13]
-    decl = -0.12 * pros[..., 6] - 0.06 * pros[..., 9]
-    q_rise = 0.28 * pros[..., 10]
-    c0 = decl + 0.22 * t1 - 0.10 * t2 - 0.16 * t3 + 0.28 * t4 + (0.04 * prev_hi - 0.04) * t5
-    c1 = decl + 0.22 * t1 + 0.04 * t2 - 0.34 * t3 + 0.02 * t4 + (-0.06 - 0.02 * prev_hi) * t5 + 0.35 * q_rise
-    c2 = decl + 0.20 * t1 + 0.24 * t2 + (-0.18 + 0.22 * pre_p) * t3 - 0.32 * t4 - 0.14 * t5 + q_rise
+    next_hi = pros[..., 14]
+    decl = -0.22 * pros[..., 6] - 0.08 * pre_p
+    q_rise = 0.25 * pros[..., 10]
+    c0 = decl + 0.16 * t1 - 0.09 * t2 - 0.05 * t3 + 0.17 * t4 - 0.02 * t5 + 0.068 * prev_hi - 0.018 * next_hi
+    c1 = decl + 0.24 * t1 - 0.07 * t2 - 0.19 * t3 + 0.16 * t4 + 0.01 * t5 + 0.044 * prev_hi - 0.028 * next_hi + 0.35 * q_rise
+    c2 = decl + 0.27 * t1 + 0.06 * t2 - 0.27 * t3 + 0.07 * t4 + 0.01 * t5 + 0.025 * prev_hi - 0.027 * next_hi + q_rise
     return torch.stack([c0, c1, c2], dim=-1)
 
 
@@ -486,6 +484,101 @@ def build_analytic_spectral_prior_mel(n_mh: int = 64, n_mn: int = 32) -> Tuple[n
     sh -= sh.mean(axis=0, keepdims=True)
     sn -= sn.mean(axis=0, keepdims=True)
     return sh.astype(np.float32), sn.astype(np.float32)
+
+
+_COMP_START_END: Dict[str, Tuple[str, str]] = {
+    "ai": ("a", "i"), "ei": ("e", "i"), "ao": ("a", "u"), "ou": ("o", "u"),
+    "ia": ("i", "a"), "ie": ("i", "e"), "ua": ("u", "a"), "uo": ("u", "o"), "ve": ("v", "e"),
+    "iao": ("i", "o"), "iou": ("i", "u"), "uai": ("u", "i"), "uei": ("u", "i"),
+}
+
+_NASAL_START: Dict[str, str] = {
+    "an": "a", "en": "e", "in": "i", "vn": "v",
+    "ian": "e", "uan": "a", "van": "e", "uen": "e",
+    "ang": "a", "eng": "e", "ing": "i", "ong": "u",
+    "iang": "a", "uang": "a", "iong": "v", "ueng": "e",
+}
+
+
+def build_analytic_spectral_prior_mel_dyn(
+    n_mh: int = 64, n_mn: int = 32
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Zero-byte dynamic start/end Mandarin spectral prior (VOCAB, 64)x2 & (VOCAB, 32).
+
+    Monophthongs, initials, and breaks have sh_s == sh_e.
+    Compound finals glide smoothly from start vowel to end vowel;
+    nasal finals glide from oral vowel nucleus to alveolar (-n) or velar (-ng) nasal coda.
+    """
+    mel_max = math.log1p(12000.0 / 700.0)
+    mel_h = np.linspace(0.0, mel_max, n_mh, dtype=np.float64)
+    hz_h = 700.0 * np.expm1(mel_h)
+    mh_n = mel_h / mel_max
+
+    def bump(hz_arr, center_hz, bw_mel, amp):
+        m = np.log1p(hz_arr / 700.0) / mel_max
+        mc = math.log1p(center_hz / 700.0) / mel_max
+        return amp * np.exp(-0.5 * ((m - mc) / bw_mel) ** 2)
+
+    sh_base, sn = build_analytic_spectral_prior_mel(n_mh, n_mn)
+    sh_s = sh_base.astype(np.float64).copy()
+    sh_e = sh_base.astype(np.float64).copy()
+
+    # Reconstruct centering offset using uncentered 'a'
+    fa1, fa2, fa3 = _NUCLEUS_FORMANTS["a"]
+    a_uncentered = (
+        (1.6 - 3.6 * mh_n)
+        + bump(hz_h, fa1, 0.070, 2.0)
+        + bump(hz_h, fa2, 0.080, 1.6)
+        + bump(hz_h, fa3, 0.085, 0.85)
+    )
+    center_off = a_uncentered - sh_base[SYM2ID["a"]].astype(np.float64)
+
+    def nasal_coda(f1: float, f2: float, f3: float) -> np.ndarray:
+        return (
+            (1.1 - 5.2 * mh_n)
+            + bump(hz_h, 290.0, 0.08, 1.8)
+            + bump(hz_h, f1, 0.070, 1.5)
+            + bump(hz_h, f2, 0.080, 1.1)
+            + bump(hz_h, f3, 0.085, 0.55)
+            - center_off
+        )
+
+    nas_n_end = nasal_coda(320.0, 1550.0, 2600.0)
+    nas_ng_end = nasal_coda(340.0, 1050.0, 2500.0)
+
+    for s, (v1, v2) in _COMP_START_END.items():
+        idx = SYM2ID[s]
+        sh_s[idx] = sh_base[SYM2ID[v1]]
+        sh_e[idx] = sh_base[SYM2ID[v2]]
+
+    for s, v1 in _NASAL_START.items():
+        idx = SYM2ID[s]
+        sh_s[idx] = sh_base[SYM2ID[v1]]
+        sh_e[idx] = nas_ng_end if s.endswith("ng") else nas_n_end
+
+    mu = 0.5 * (sh_s.mean(axis=0, keepdims=True) + sh_e.mean(axis=0, keepdims=True))
+    sh_s -= mu
+    sh_e -= mu
+    return sh_s.astype(np.float32), sh_e.astype(np.float32), sn.astype(np.float32)
+
+
+def build_analytic_spectral_prior_dyn(ch: int, cn: int) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+    mel_max = math.log1p(12000.0 / 700.0)
+    th_h = (np.linspace(0.0, mel_max, 64, dtype=np.float64) / mel_max) * math.pi
+    Bh = np.cos(np.outer(np.arange(ch, dtype=np.float64), th_h))
+    Bh_pinv = np.linalg.pinv(Bh.T)
+    th_n = (np.linspace(0.0, mel_max, 32, dtype=np.float64) / mel_max) * math.pi
+    Bn = np.cos(np.outer(np.arange(cn, dtype=np.float64), th_n))
+    Bn_pinv = np.linalg.pinv(Bn.T)
+    sh_s, sh_e, sn = build_analytic_spectral_prior_mel_dyn(64, 32)
+    P_hs = (sh_s.astype(np.float64) @ Bh_pinv.T).astype(np.float32)
+    P_he = (sh_e.astype(np.float64) @ Bh_pinv.T).astype(np.float32)
+    P_n = (sn.astype(np.float64) @ Bn_pinv.T).astype(np.float32)
+    mu_h = 0.5 * (P_hs.mean(axis=0, keepdims=True) + P_he.mean(axis=0, keepdims=True))
+    P_hs -= mu_h
+    P_he -= mu_h
+    P_n -= P_n.mean(axis=0, keepdims=True)
+    return P_hs, P_he, P_n
 
 
 def build_analytic_spectral_prior(ch: int, cn: int) -> Tuple[np.ndarray, np.ndarray]:
