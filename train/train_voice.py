@@ -41,9 +41,7 @@ from common import (
     adaptive_spring_coart,
     apply_vtln_4b,
     build_analytic_spectral_prior,
-    build_analytic_spectral_prior_dyn,
     build_analytic_spectral_prior_mel,
-    build_analytic_spectral_prior_mel_dyn,
     build_articulatory_matrix,
     build_cheb_layer_basis,
     build_duration_prior,
@@ -483,9 +481,8 @@ class ZhimaVoiceSub1KB(nn.Module):
 
         self.register_buffer("M_phon", torch.from_numpy(build_phoneme_factor_matrix()))
         self.register_buffer("art", torch.from_numpy(build_articulatory_matrix()))
-        P_hs, P_he, P_n = build_analytic_spectral_prior_dyn(self.ch, self.cn)
-        self.register_buffer("prior_h_s", torch.from_numpy(P_hs))
-        self.register_buffer("prior_h_e", torch.from_numpy(P_he))
+        P_h, P_n = build_analytic_spectral_prior(self.ch, self.cn)
+        self.register_buffer("prior_h", torch.from_numpy(P_h))
         self.register_buffer("prior_n", torch.from_numpy(P_n))
 
         s_h = [3.0] + [1.5 / (1.0 + 0.25 * i) for i in range(1, self.ch)]
@@ -674,9 +671,7 @@ class ZhimaVoiceSub1KB(nn.Module):
 
         f_ids = ids.gather(1, ix)
         ap = self.alpha_prior.clamp(-1.5, 1.5)
-        w_dyn = (r0 * r0 * (3.0 - 2.0 * r0)).unsqueeze(-1)
-        p_h_dyn = (1.0 - w_dyn) * self.prior_h_s[f_ids] + w_dyn * self.prior_h_e[f_ids]
-        zh = ap[0] * p_h_dyn + (hd @ W_v) * self.scale_h + mu_h
+        zh = ap[0] * self.prior_h[f_ids] + (hd @ W_v) * self.scale_h + mu_h
         zn = ap[1] * self.prior_n[f_ids] + (hd @ W_n) * self.scale_n + mu_n
         if return_hidden:
             return f0, zh, zn, dr, r, sat, h, hd
@@ -824,9 +819,8 @@ class ZhimaVoice500B(nn.Module):
         self.register_buffer("art", torch.from_numpy(build_articulatory_matrix()))
         self.register_buffer("L_emb", torch.from_numpy(build_cheb_layer_basis(el + dl)))
         self.register_buffer("prior_dur", torch.from_numpy(build_duration_prior()))
-        sh_ps, sh_pe, sn_p = build_analytic_spectral_prior_mel_dyn(64, 32)
-        self.register_buffer("prior_sh64_s", torch.from_numpy(sh_ps))
-        self.register_buffer("prior_sh64_e", torch.from_numpy(sh_pe))
+        sh_p, sn_p = build_analytic_spectral_prior_mel(64, 32)
+        self.register_buffer("prior_sh64", torch.from_numpy(sh_p))
         self.register_buffer("prior_sn32", torch.from_numpy(sn_p))
         mel64 = np.linspace(0.0, math.pi, 64, dtype=np.float64)
         self.register_buffer("Bh64", torch.from_numpy(np.cos(np.outer(np.arange(self.ch), mel64)).astype(np.float32)))
@@ -1030,9 +1024,7 @@ class ZhimaVoice500B(nn.Module):
 
         f_ids = ids.gather(1, ix)
         ap = self.alpha_prior.clamp(-1.5, 1.5)
-        w_dyn = (r0 * r0 * (3.0 - 2.0 * r0)).unsqueeze(-1)
-        p_sh_dyn = (1.0 - w_dyn) * self.prior_sh64_s[f_ids] + w_dyn * self.prior_sh64_e[f_ids]
-        sh_prior = coarticulate_prior(p_sh_dyn, self.coart_k)
+        sh_prior = coarticulate_prior(self.prior_sh64[f_ids], self.coart_k)
         sn_prior = coarticulate_prior(self.prior_sn32[f_ids], self.coart_k)
         sh_p = ap[0] * sh_prior + ((hd @ W_v) * self.scale_h + mu_h) @ self.Bh64
         sn_p = ap[1] * sn_prior + ((hd @ W_n) * self.scale_n + mu_n) @ self.Bn32
@@ -1212,9 +1204,8 @@ class ZhimaVoice252B(nn.Module):
         self.register_buffer("spring_cls", torch.from_numpy(build_phoneme_spring_class()))
         self.register_buffer("outv_k_grid", torch.linspace(0.0, 1.0, self.ch).view(1, self.ch))
 
-        sh_ps, sh_pe, sn_p = build_analytic_spectral_prior_mel_dyn(64, 32)
-        self.register_buffer("prior_sh64_s", torch.from_numpy(sh_ps))
-        self.register_buffer("prior_sh64_e", torch.from_numpy(sh_pe))
+        sh_p, sn_p = build_analytic_spectral_prior_mel(64, 32)
+        self.register_buffer("prior_sh64", torch.from_numpy(sh_p))
         self.register_buffer("prior_sn32", torch.from_numpy(sn_p))
         u64 = torch.arange(64, dtype=torch.float32); t64 = u64 / 63.0 - 0.5
         self.register_buffer("u64", u64); self.register_buffer("sin64", torch.sin(u64 / 63.0 * math.pi))
@@ -1431,14 +1422,11 @@ class ZhimaVoice252B(nn.Module):
         cls_w = self.spring_cls[f_ids]
         vw = self.vtln_warp.clamp(-0.25, 0.25); vt = self.vtln_tilt.clamp(-3.0, 3.0)
         vc = self.vtln_curve.clamp(-2.5, 2.5); vq = self.vtln_fq.clamp(0.4, 1.8)
-        p_sh_ws = apply_vtln_4b(self.prior_sh64_s, vw, vt, vc, vq, self.u64, self.sin64, self.tilt64, self.curv64)
-        p_sh_we = apply_vtln_4b(self.prior_sh64_e, vw, vt, vc, vq, self.u64, self.sin64, self.tilt64, self.curv64)
+        p_sh_w = apply_vtln_4b(self.prior_sh64, vw, vt, vc, vq, self.u64, self.sin64, self.tilt64, self.curv64)
         p_sn_w = apply_vtln_4b(self.prior_sn32, vw * 0.6, vt * 0.4, vc * 0.4, 1.0 + 0.5 * (vq - 1.0),
                                self.u32, self.sin32, self.tilt32, self.curv32)
-        w_dyn = (r0 * r0 * (3.0 - 2.0 * r0)).unsqueeze(-1)
-        p_sh_dyn = (1.0 - w_dyn) * p_sh_ws[f_ids] + w_dyn * p_sh_we[f_ids]
         ap = self.alpha_prior.clamp(0.0, 1.6)
-        sh_p = ap[0] * adaptive_spring_coart(p_sh_dyn, cls_w) + ((hd @ W_v) * self.scale_h + mu_h) @ self.Bh64
+        sh_p = ap[0] * adaptive_spring_coart(p_sh_w[f_ids], cls_w) + ((hd @ W_v) * self.scale_h + mu_h) @ self.Bh64
         sn_p = ap[1] * adaptive_spring_coart(p_sn_w[f_ids], cls_w) + ((hd @ W_n) * self.scale_n + mu_n) @ self.Bn32
         if return_hidden:
             return f0, sh_p, sn_p, dr, r, sat, h, hd
@@ -1599,144 +1587,6 @@ class ZhimaVoice252B(nn.Module):
 
 
 # ---------------------------------------------------------------------------
-# High-Capacity Continuous FP32 External Teacher (for Knowledge Distillation)
-# ---------------------------------------------------------------------------
-class ZhimaTeacherFP32(nn.Module):
-    """High-capacity unquantized FP32 Mandarin acoustic teacher (D=32, H=64, ~60K params).
-    Predicts smooth 64-bin Mel sh, 32-bin Mel sn, logF0, and duration targets for
-    distilling ultra-tiny 2KB / 754B / 500B / 252B student models.
-    """
-    outputs_mel_spec = True
-
-    def __init__(self, D: int = 32, H: int = 64, el: int = 4, dl: int = 8):
-        super().__init__()
-        self.D, self.H, self.el, self.dl = D, H, el, dl
-        self.ch, self.cn = 24, 12
-        self.register_buffer("art", torch.from_numpy(build_articulatory_matrix()))
-        self.register_buffer("prior_dur", torch.from_numpy(build_duration_prior()))
-        sh_ps, sh_pe, sn_p = build_analytic_spectral_prior_mel_dyn(64, 32)
-        self.register_buffer("prior_sh64_s", torch.from_numpy(sh_ps))
-        self.register_buffer("prior_sh64_e", torch.from_numpy(sh_pe))
-        self.register_buffer("prior_sn32", torch.from_numpy(sn_p))
-        self.register_buffer("coart_k", torch.tensor([[[0.10, 0.22, 0.36, 0.22, 0.10]]], dtype=torch.float32))
-
-        self.in_proj = nn.Linear(24 + N_PROS_V2, D)
-        self.enc_dw = nn.ModuleList([nn.Conv1d(D, D, 7, padding=3 * (1 << (l % 3)), dilation=1 << (l % 3), groups=D) for l in range(el)])
-        self.enc_ff1 = nn.ModuleList([nn.Linear(D, H) for _ in range(el)])
-        self.enc_ff2 = nn.ModuleList([nn.Linear(H, D) for _ in range(el)])
-        self.dec_dw = nn.ModuleList([nn.Conv1d(D, D, 7, padding=3 * (1 << (l % 3)), dilation=1 << (l % 3), groups=D) for l in range(dl)])
-        self.dec_ff1 = nn.ModuleList([nn.Linear(D, H) for _ in range(dl)])
-        self.dec_ff2 = nn.ModuleList([nn.Linear(H, D) for _ in range(dl)])
-        self.pos = nn.Linear(4, D)
-        self.dur_w = nn.Linear(D, 2)
-        self.dur_lin = nn.Linear(N_PROS_V2, 2, bias=False)
-        self.durb = nn.Parameter(torch.tensor([2.25, 0.0]))
-        self.f0_lin = nn.Linear(N_PROS_V2, 3, bias=False)
-        self.f0_h = nn.Linear(D, 3, bias=False)
-        self.f0_d = nn.Linear(D, 1, bias=False)
-        self.f0_bias = nn.Parameter(torch.tensor(0.2))
-        self.f0_tau = nn.Parameter(torch.tensor([0.2, 0.2]))
-        self.out_sh = nn.Linear(D, 64)
-        self.out_sn = nn.Linear(D, 32)
-        self.alpha_prior = nn.Parameter(torch.tensor([0.5, 0.5]))
-
-    def forward_batch(self, ids, pros, mask, ix, x_pos, fm):
-        x_in = torch.cat([self.art[ids], pros], dim=-1)
-        h = rn(self.in_proj(x_in))
-        m = mask[..., None]
-        for l in range(self.el):
-            r = rn(h) * m
-            r = self.enc_dw[l](r.transpose(1, 2)).transpose(1, 2)
-            h = h + self.enc_ff2[l](F.gelu(self.enc_ff1[l](r)))
-        h = rn(h)
-        dr_d = self.dur_w(h) + self.dur_lin(pros)
-        dr = torch.stack([self.prior_dur[ids] + dr_d[..., 0] + self.durb[0], dr_d[..., 1] + self.durb[1]], dim=-1)
-
-        hd = rn(h.gather(1, ix[..., None].expand(-1, -1, self.D)) + self.pos(x_pos))
-        mf = fm.float()[..., None]
-        for l in range(self.dl):
-            r = rn(hd) * mf
-            r = self.dec_dw[l](r.transpose(1, 2)).transpose(1, 2)
-            hd = hd + self.dec_ff2[l](F.gelu(self.dec_ff1[l](r)))
-        hd = rn(hd)
-
-        f0_q = mandarin_f0_prior(pros) + self.f0_lin(pros) + self.f0_h(h)
-        f0_f_q = f0_q.gather(1, ix[..., None].expand(-1, -1, 3))
-        r0, r1 = x_pos[..., 0], x_pos[..., 1]
-        f0_macro = (r1 * r1) * f0_f_q[..., 0] + (2.0 * r0 * r1) * f0_f_q[..., 1] + (r0 * r0) * f0_f_q[..., 2]
-        kern_f0 = build_exp_kernels(self.f0_tau[0:1], self.f0_tau[1:2], half_k=5)
-        f0 = F.conv1d(f0_macro.unsqueeze(1), kern_f0, padding=5).squeeze(1) + self.f0_d(hd).squeeze(-1) + self.f0_bias
-
-        f_ids = ids.gather(1, ix)
-        w_dyn = (r0 * r0 * (3.0 - 2.0 * r0)).unsqueeze(-1)
-        p_sh_dyn = (1.0 - w_dyn) * self.prior_sh64_s[f_ids] + w_dyn * self.prior_sh64_e[f_ids]
-        ap = self.alpha_prior.clamp(-1.5, 1.5)
-        sh_p = ap[0] * coarticulate_prior(p_sh_dyn, self.coart_k) + self.out_sh(hd)
-        sn_p = ap[1] * coarticulate_prior(self.prior_sn32[f_ids], self.coart_k) + self.out_sn(hd)
-        z = f0.new_zeros(())
-        return f0, sh_p, sn_p, dr, z, z
-
-
-def train_external_teacher(cache: StratifiedAcousticCache, out_path: str, steps: int, batch_size: int, device, seed: int = 42):
-    torch.manual_seed(seed); random.seed(seed); np.random.seed(seed)
-    val_batches = [cache.get_batch(cache.val_idx[k : k + 64], include_true_spec=True) for k in range(0, len(cache.val_idx), 64)]
-    train_idx = sorted(cache.train_idx, key=lambda u: int(cache.f_off[u + 1] - cache.f_off[u]))
-    pre_batches = [cache.get_batch(train_idx[k : k + batch_size], include_true_spec=False) for k in range(0, len(train_idx), batch_size)]
-
-    teacher = ZhimaTeacherFP32().to(device)
-    with torch.no_grad():
-        stride = max(1, len(cache.train_idx) // 512)
-        utts = cache.train_idx[::stride]
-        f0_s = torch.cat([cache.f0[cache.f_off[u] : cache.f_off[u + 1]].float() for u in utts], dim=0)
-        zh_s = torch.cat([cache.zh[cache.f_off[u] : cache.f_off[u + 1]].float() for u in utts], dim=0)
-        zn_s = torch.cat([cache.zn[cache.f_off[u] : cache.f_off[u + 1]].float() for u in utts], dim=0)
-        voiced = zh_s[:, 0] > zh_s[:, 0].quantile(0.60)
-        teacher.f0_bias.data.fill_(float(f0_s[voiced].mean()))
-        teacher.durb.data[0] = float(cache.raw[:, 0].float().mean())
-        teacher.out_sh.bias.data.copy_((zh_s.mean(0) @ cache.Bh))
-        teacher.out_sn.bias.data.copy_((zn_s.mean(0) @ cache.Bn))
-
-    n_p = sum(p.numel() for p in teacher.parameters())
-    print(f"=== Training External FP32 Teacher ({n_p:,} params, steps={steps}, device={device}) ===", flush=True)
-    opt = torch.optim.AdamW(teacher.parameters(), lr=3.5e-3, weight_decay=1e-4, betas=(0.9, 0.98))
-    Bh_id = torch.eye(64, device=device)
-    Bn_id = torch.eye(32, device=device)
-    order = list(range(len(pre_batches)))
-    step = 0; t0 = time.time(); best_sc = 1e9; best_sd = None
-    while step < steps:
-        random.shuffle(order)
-        for bi in order:
-            if step >= steps:
-                break
-            lr = 3.5e-3 * min(1.0, (step + 1) / 300.0) * (0.5 + 0.5 * math.cos(math.pi * step / max(1, steps))) + 5e-5
-            for g in opt.param_groups:
-                g["lr"] = lr
-            batch = pre_batches[bi]
-            ids, pros, mask, raw, d, ix, x_pos, fm = batch[:8]
-            opt.zero_grad(set_to_none=True)
-            f0_p, sh_p, sn_p, dr, _, _ = teacher.forward_batch(ids, pros, mask.float(), ix, x_pos, fm)
-            loss, _ = silky_native_loss(f0_p, sh_p, sn_p, dr, batch, Bh_id, Bn_id, Bh_ref=cache.Bh, Bn_ref=cache.Bn)
-            loss.backward()
-            nn.utils.clip_grad_norm_(teacher.parameters(), 1.5)
-            opt.step()
-            step += 1
-            if step % 500 == 0 or step == steps:
-                teacher.eval()
-                ev, m = evaluate_model(teacher, cache, val_batches)
-                sc = score_metrics(m)
-                tag = ""
-                if sc < best_sc:
-                    best_sc = sc
-                    best_sd = {k: v.detach().cpu().clone() for k, v in teacher.state_dict().items()}
-                    tag = " *BEST*"
-                print(f"  teacher step {step:5d} ({time.time()-t0:5.1f}s) | {ev}{tag}", flush=True)
-                teacher.train()
-    os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
-    torch.save(best_sd, out_path)
-    print(f"[DONE TEACHER] Saved {out_path} in {time.time()-t0:.1f}s", flush=True)
-
-
-# ---------------------------------------------------------------------------
 # Evaluation, Binary Inspection & 3-Stage Training Loop
 # ---------------------------------------------------------------------------
 def build_model(arch: str) -> nn.Module:
@@ -1832,8 +1682,6 @@ def main():
     ap.add_argument("--device", default="auto", choices=["auto", "cuda", "mps", "cpu"])
     ap.add_argument("--out-dir", default="models")
     ap.add_argument("--verify-bin", default=None)
-    ap.add_argument("--train-teacher", default=None, help="Train and save high-capacity FP32 external teacher (.pt).")
-    ap.add_argument("--teacher-ckpt", default=None, help="Optional external FP32 teacher (.pt) for knowledge distillation.")
     ap.add_argument("--log-every", type=int, default=2500)
     args = ap.parse_args()
 
@@ -1846,11 +1694,6 @@ def main():
     if device.type == "cuda":
         torch.backends.cuda.matmul.allow_tf32 = True
         torch.backends.cudnn.allow_tf32 = True
-
-    if args.train_teacher:
-        cache = StratifiedAcousticCache(args.cache, 24, 12, device)
-        train_external_teacher(cache, args.train_teacher, args.steps or 8000, args.batch_size, device, seed=args.seed)
-        return
 
     is_a26 = args.arch in A26_ARCHS
     is_hf = (args.arch in A5HF_ARCHS) or is_a26
@@ -1911,26 +1754,6 @@ def main():
     st_fp32 = int(total_steps * (0.23 if is_sub1kb else 0.24))
     st_freeze = int(total_steps * (0.56 if is_sub1kb else 0.54))
     teacher_fp32 = None
-    ext_teacher_cache = None
-    if args.teacher_ckpt:
-        ext_teacher = ZhimaTeacherFP32().to(device)
-        ext_teacher.load_state_dict(torch.load(args.teacher_ckpt, map_location=device, weights_only=True))
-        ext_teacher.eval().requires_grad_(False)
-        t_tc = time.time()
-        ext_teacher_cache = []
-        with torch.no_grad():
-            for b_i in pre_batches:
-                ids_b, pros_b, mask_b, _, _, ix_b, xpos_b, fm_b = b_i[:8]
-                f0_et, sh_et, sn_et, dr_et, _, _ = ext_teacher.forward_batch(
-                    ids_b, pros_b, mask_b.float(), ix_b, xpos_b, fm_b
-                )
-                ext_teacher_cache.append((
-                    f0_et.half().cpu(), sh_et.half().cpu(), sn_et.half().cpu(), dr_et[..., 0].half().cpu()
-                ))
-        del ext_teacher
-        if device.type == "mps":
-            torch.mps.empty_cache()
-        print(f"Pre-computed external teacher targets for {len(pre_batches)} batches in {time.time()-t_tc:.1f}s: {args.teacher_ckpt}", flush=True)
     lam = 4e-4 if is_sub1kb else 3e-4
     lam3 = 0.0
     t0 = time.time()
@@ -1968,22 +1791,6 @@ def main():
                     ids, pros, mask.float(), ix, x_pos, fm, return_hidden=True
                 )
                 loss, _ = silky_native_loss(f0_p, zh_p, zn_p, dr, batch, Bh_l, Bn_l, Bh_ref=cache.Bh, Bn_ref=cache.Bn)
-                if ext_teacher_cache is not None:
-                    f0_et, sh_et, sn_et, dr0_et = ext_teacher_cache[bi]
-                    f0_et = f0_et.to(device, dtype=torch.float32)
-                    sh_et = sh_et.to(device, dtype=torch.float32)
-                    sn_et = sn_et.to(device, dtype=torch.float32)
-                    dr0_et = dr0_et.to(device, dtype=torch.float32)
-                    sh_cur = zh_p if is_hf else (zh_p @ cache.Bh)
-                    sn_cur = zn_p if is_hf else (zn_p @ cache.Bn)
-                    fm_f = fm.float()
-                    nf_f = fm_f.sum().clamp_min(1.0)
-                    l_et_h = ((sh_cur - sh_et).pow(2).mean(-1) * fm_f).sum() / nf_f
-                    l_et_n = ((sn_cur - sn_et).pow(2).mean(-1) * fm_f).sum() / nf_f
-                    l_et_f0 = ((f0_p - f0_et).pow(2) * fm_f).sum() / nf_f
-                    need_m = (mask & (d > 0)).float()
-                    l_et_dur = ((dr[..., 0] - dr0_et).abs() * need_m).sum() / need_m.sum().clamp_min(1.0)
-                    loss = loss + 0.55 * l_et_h + 0.80 * l_et_n + 4.0 * l_et_f0 + 0.8 * l_et_dur
                 if teacher_fp32 is not None:
                     with torch.no_grad():
                         _, zh_f, zn_f, _, _, _, h_f, hd_f = teacher_fp32.forward_batch(
@@ -2062,22 +1869,9 @@ def main():
                 model.eval()
                 calibrate_f0_bias(model, cal_batches)
                 blob = model.export_bytes()
-                # If frozen-mask fine-tune slightly overshot target_b, try a non-destructive step nudge snapshot
-                saved_ls = None
-                if model.frozen_masks is not None and len(blob) > target_b and len(blob) <= target_b + 64:
-                    saved_ls = {k: v.data.clone() for k, v in model.log_steps.items()}
-                    for _ in range(25):
-                        model.nudge_steps_up(0.012)
-                        b_try = model.export_bytes()
-                        if len(b_try) <= target_b:
-                            blob = b_try
-                            break
                 rebuilt = model_cls.from_bytes(blob).to(device).eval()
                 ev, m = evaluate_model(rebuilt, cache, val_batches)
                 _, zpct, nsat = model.measure_exact_bytes()
-                if saved_ls is not None:
-                    for k, v in saved_ls.items():
-                        model.log_steps[k].data.copy_(v)
                 sc = score_metrics(m)
                 tag = ""
                 if len(blob) <= target_b and sc < best_sc:
