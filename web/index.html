@@ -34,7 +34,7 @@
     overflow-x: clip;
   }
 
-  .wrap, main, footer { width: min(100% - 40px, 1000px); margin-inline: auto; }
+  .wrap, main, footer { width: min(100% - 40px, 860px); margin-inline: auto; }
 
   button, textarea { font: inherit; color: inherit; }
   button { cursor: pointer; }
@@ -74,7 +74,7 @@
   .word { flex: none; width: 400px; aspect-ratio: 2.1; }
   .intro { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 18px; }
   .intro p { font-size: clamp(24px, 3vw, 34px); line-height: 1.35; font-weight: 600; text-wrap: balance; }
-  .keep { white-space: nowrap; }
+  .line { display: block; white-space: nowrap; }
   #nameBtn { display: inline-flex; align-items: center; gap: 8px; height: 44px; padding: 0 18px; border: 1.5px solid var(--ink); border-radius: 10px; background: none; font-weight: 600; white-space: nowrap; transition: background-color .15s; }
   #nameBtn svg { width: 14px; height: 14px; flex: none; }
   #nameBtn:hover:not(:disabled) { background: rgba(32, 29, 26, .1); }
@@ -293,7 +293,7 @@
   <div class="wrap">
     <div class="word" id="word"></div>
     <div class="intro">
-      <p>最小只有 <span class="keep">248 字节的</span>中文语音合成</p>
+      <p><span class="line">最小只有 248 字节的</span><span class="line">中文语音合成</span></p>
       <button type="button" id="nameBtn" disabled>
         <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
         听“芝麻”
