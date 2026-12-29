@@ -2062,9 +2062,22 @@ def main():
                 model.eval()
                 calibrate_f0_bias(model, cal_batches)
                 blob = model.export_bytes()
+                # If frozen-mask fine-tune slightly overshot target_b, try a non-destructive step nudge snapshot
+                saved_ls = None
+                if model.frozen_masks is not None and len(blob) > target_b and len(blob) <= target_b + 64:
+                    saved_ls = {k: v.data.clone() for k, v in model.log_steps.items()}
+                    for _ in range(25):
+                        model.nudge_steps_up(0.012)
+                        b_try = model.export_bytes()
+                        if len(b_try) <= target_b:
+                            blob = b_try
+                            break
                 rebuilt = model_cls.from_bytes(blob).to(device).eval()
                 ev, m = evaluate_model(rebuilt, cache, val_batches)
                 _, zpct, nsat = model.measure_exact_bytes()
+                if saved_ls is not None:
+                    for k, v in saved_ls.items():
+                        model.log_steps[k].data.copy_(v)
                 sc = score_metrics(m)
                 tag = ""
                 if len(blob) <= target_b and sc < best_sc:

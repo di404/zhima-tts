@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>芝麻 TTS：248 字节起的中文语音合成</title>
-<meta name="description" content="在浏览器里离线运行的超小中文语音合成。语音模型最小 248 字节，最大 2,044 字节，可以直接输入文字试听。">
+<title>芝麻 TTS：252 字节起的中文语音合成</title>
+<meta name="description" content="在浏览器里离线运行的超小中文语音合成。语音模型最小 252 字节，最大 2,042 字节，可以直接输入文字试听。">
 <meta name="theme-color" content="#F5B324">
 <link rel="icon" type="image/svg+xml" href="./logo.svg">
 <style>
@@ -293,7 +293,7 @@
   <div class="wrap">
     <div class="word" id="word"></div>
     <div class="intro">
-      <p><span class="line">最小只有 248 字节的</span><span class="line">中文语音合成</span></p>
+      <p><span class="line">最小只有 252 字节的</span><span class="line">中文语音合成</span></p>
       <button type="button" id="nameBtn" disabled>
         <svg viewBox="0 0 18 18" fill="currentColor" aria-hidden="true"><path d="M4 2.200a1 1 0 0 1 1.500-.87l11 6.800a1 1 0 0 1 0 1.740l-11 6.800A1 1 0 0 1 4 15.800Z"/></svg>
         听“芝麻”
@@ -323,10 +323,10 @@
 
     <fieldset class="voices" id="voiceGroup">
       <legend>语音模型</legend>
-      <label><input type="radio" name="voice" value="2kb" checked><span><b>2,044 B</b><small>音质最好</small></span></label>
-      <label><input type="radio" name="voice" value="754b"><span><b>765 B</b><small>轻量平衡</small></span></label>
-      <label><input type="radio" name="voice" value="500b"><span><b>500 B</b><small>极限压缩</small></span></label>
-      <label><input type="radio" name="voice" value="252b"><span><b>248 B</b><small>体积最小</small></span></label>
+      <label><input type="radio" name="voice" value="2kb" checked><span><b>2,042 B</b><small>音质最好</small></span></label>
+      <label><input type="radio" name="voice" value="754b"><span><b>764 B</b><small>轻量平衡</small></span></label>
+      <label><input type="radio" name="voice" value="500b"><span><b>504 B</b><small>极限压缩</small></span></label>
+      <label><input type="radio" name="voice" value="252b"><span><b>252 B</b><small>体积最小</small></span></label>
     </fieldset>
 
     <div class="viz">
@@ -334,7 +334,7 @@
       <div class="field"><canvas id="wave" role="img" aria-label="由芝麻排成的语音波形"></canvas></div>
       <div class="caption">
         <div>
-          <p>一粒芝麻代表语音模型里的一个字节，这里共有 <span class="num" id="seedCount">2,044</span> 粒。</p>
+          <p>一粒芝麻代表语音模型里的一个字节，这里共有 <span class="num" id="seedCount">2,042</span> 粒。</p>
           <p id="perfText" role="status">正在加载语音模型…</p>
         </div>
         <button type="button" id="dlBtn" disabled>下载 WAV</button>
@@ -348,10 +348,10 @@
     <div class="tools">
       <fieldset id="textGroup">
         <legend class="sr">要显示的模型</legend>
-        <label><input type="radio" name="text" value="252b"><span>248 B</span></label>
-        <label><input type="radio" name="text" value="500b" checked><span>500 B</span></label>
-        <label><input type="radio" name="text" value="754b"><span>765 B</span></label>
-        <label><input type="radio" name="text" value="2kb"><span>2,044 B</span></label>
+        <label><input type="radio" name="text" value="252b"><span>252 B</span></label>
+        <label><input type="radio" name="text" value="500b" checked><span>504 B</span></label>
+        <label><input type="radio" name="text" value="754b"><span>764 B</span></label>
+        <label><input type="radio" name="text" value="2kb"><span>2,042 B</span></label>
       </fieldset>
       <button type="button" id="copyBtn">复制</button>
     </div>
@@ -396,10 +396,10 @@
   const TTS_WASM_MIN = './zhima_tts_252b.wasm';
   const G2P_WASM = './zhima_g2p.wasm';
   const VOICES = {
-    '2kb':  { url: './models/zhima-voice-2kb.k2fn',  wasm: TTS_WASM,     bytes: 2044, name: '音质最好' },
-    '754b': { url: './models/zhima-voice-754b.a5v2', wasm: TTS_WASM,     bytes: 765, name: '轻量平衡' },
-    '500b': { url: './models/zhima-voice-500b.a5hf', wasm: TTS_WASM,     bytes: 500, name: '极限压缩' },
-    '252b': { url: './models/zhima-voice-252b.a26',  wasm: TTS_WASM_MIN, bytes: 248, name: '体积最小' },
+    '2kb':  { url: './models/zhima-voice-2kb.k2fn',  wasm: TTS_WASM,     bytes: 2042, name: '音质最好' },
+    '754b': { url: './models/zhima-voice-754b.a5v2', wasm: TTS_WASM,     bytes: 764, name: '轻量平衡' },
+    '500b': { url: './models/zhima-voice-500b.a5hf', wasm: TTS_WASM,     bytes: 504, name: '极限压缩' },
+    '252b': { url: './models/zhima-voice-252b.a26',  wasm: TTS_WASM_MIN, bytes: 252, name: '体积最小' },
   };
   const G2PS = {
     '10kb': { url: './models/zhima-g2p-10kb.zg2u' },
@@ -575,7 +575,7 @@
   /* ---------- 芝麻波形 ---------- */
   const seeds = (() => {
     const canvas = $('wave'), ctx = canvas.getContext('2d');
-    const MAX = 2044, BINS = 180;
+    const MAX = 2042, BINS = 180;
     const SHADES = ['#1C1712', '#261D15', '#33261A'], PLAYED = '#E9820C';
     // R2 低差异序列让芝麻铺得均匀，不会成团。
     const list = Array.from({ length: MAX }, (_, i) => ({
@@ -752,7 +752,7 @@
   /* ---------- 页头字标 ---------- */
   const logo = (() => {
     const canvas = $('logo'), box = $('word'), ctx = canvas.getContext('2d');
-    const TOTAL = 2044, LANES = 6, LANE = 2.05;
+    const TOTAL = 2042, LANES = 6, LANE = 2.05;
     // 每个字画在 100×100 的格子里，一条路径就是一笔。
     const ZHI = ['M7 21H93', 'M32 7V36', 'M68 7V36', 'M47 39L54 49', 'M17 57H80', 'M80 58Q62 76 24 88', 'M10 73Q24 91 48 92H94'];
     const MA = ['M50 3L55 13', 'M13 19H95', 'M15 19V52Q15 78 5 94', 'M24 43H54', 'M40 29V95', 'M38 46Q34 62 24 74', 'M43 47Q47 57 55 64', 'M61 43H95', 'M78 29V95', 'M76 46Q72 62 61 74', 'M81 47Q86 62 97 73'];
@@ -1015,7 +1015,7 @@
 
   $('bars').innerHTML = RIVALS.map(([name, mb, size]) =>
     `<li>${name}<div><i style="width:calc((100% - 72px) * ${(mb / RIVALS[0][1]).toFixed(4)})"></i><b>${size}</b></div></li>`).join('')
-    + `<li class="ours">芝麻 TTS<div><svg viewBox="0 0 15 20" aria-hidden="true"><path d="${SEED}" fill="currentColor"/></svg><b>2,044 B</b></div></li>`;
+    + `<li class="ours">芝麻 TTS<div><svg viewBox="0 0 15 20" aria-hidden="true"><path d="${SEED}" fill="currentColor"/></svg><b>2,042 B</b></div></li>`;
 
 
   /* ---------- 模型字符串 ---------- */
