@@ -222,6 +222,14 @@
   .chart .ours svg { width: 12px; height: 16px; flex: none; }
   .chart .ours b { font-size: 26px; }
 
+  /* 跳到另一个项目，用对方的配色 */
+  .top nav .sib img { display: block; width: 22px; height: 22px; margin-right: 7px; }
+  .sibling { display: flex; align-items: center; margin-bottom: 64px; padding: 24px 32px 24px 24px; border-radius: 14px; background: #B9D86C; text-decoration: none; }
+  .sibling img { flex: none; width: 72px; height: 72px; margin-right: 18px; }
+  .sibling b { display: block; font-size: 24px; line-height: 1.4; }
+  .sibling svg { flex: none; width: 28px; height: 28px; margin-left: auto; transition: transform .2s; }
+  .sibling:hover svg { transform: translateX(6px); }
+
   footer { border-top: 1px solid var(--line); padding: 20px 0 40px; color: var(--muted); font-size: 14px; }
 
   @media (max-width: 720px) {
@@ -241,6 +249,11 @@
     .top nav a { padding: 0 8px; }
     .top nav .mark { width: 16px; height: 16px; margin-right: 5px; }
     .top nav .out { margin-left: 2px; }
+    .top nav .sib img { margin: 0; }
+    .top nav .sib span { display: none; }
+    .sibling { margin-bottom: 48px; padding: 18px 20px 18px 16px; }
+    .sibling img { width: 56px; height: 56px; margin-right: 14px; }
+    .sibling b { font-size: 20px; }
     .hero .wrap { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 16px; padding: 64px 0 68px; }
     .word { width: 100%; max-width: 230px; }
     .intro { display: contents; }
@@ -276,6 +289,8 @@
     .voices label > span { flex-direction: column; }
   }
 
+  @media (max-width: 349px) { .top nav .sib { display: none; } }
+
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
     html { scroll-behavior: auto; }
@@ -289,6 +304,7 @@
     <nav aria-label="页面导航">
       <a href="#try">试听</a>
       <a href="#scale">体积</a>
+      <a class="sib" href="https://di404.github.io/lvdou-tts/" aria-label="绿豆 TTS"><img src="./lvdou.svg" alt=""><span>绿豆</span></a>
       <a href="https://github.com/di404/zhima-tts" target="_blank" rel="noopener" aria-label="GitHub（在新标签页打开）">
         <svg class="mark" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 0C3.580 0 0 3.580 0 8c0 3.540 2.290 6.530 5.470 7.590.4.070.550-.170.550-.380 0-.190-.010-.820-.010-1.490-2.010.370-2.530-.490-2.690-.940-.090-.230-.480-.940-.820-1.130-.280-.150-.680-.520-.010-.530.630-.010 1.080.580 1.230.820.720 1.210 1.870.870 2.330.660.070-.520.280-.870.510-1.070-1.780-.2-3.640-.890-3.640-3.950 0-.870.310-1.590.820-2.150-.080-.2-.360-1.020.080-2.120 0 0 .670-.210 2.200.820.640-.180 1.320-.270 2-.270s1.360.090 2 .270c1.530-1.040 2.200-.820 2.200-.820.440 1.100.160 1.920.080 2.120.510.560.820 1.270.820 2.150 0 3.070-1.870 3.750-3.650 3.950.290.250.540.730.540 1.480 0 1.070-.010 1.930-.010 2.200 0 .210.150.460.550.380A8.010 8.010 0 0 0 16 8c0-4.420-3.580-8-8-8Z"/></svg>
         GitHub
@@ -389,6 +405,12 @@
     <h2>和其他语音合成模型对比</h2>
     <ul id="bars"></ul>
   </section>
+
+  <a class="sibling" href="https://di404.github.io/lvdou-tts/">
+    <img src="./lvdou.svg" alt="">
+    <span><b>绿豆 TTS</b>声音更自然，模型大小 89 KB</span>
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16M13 5l7 7-7 7"/></svg>
+  </a>
 </main>
 
 <footer>

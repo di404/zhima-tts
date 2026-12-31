@@ -4,6 +4,8 @@
 
 **[在线体验](https://di404.github.io/zhima-tts/)**
 
+想要更自然的声音，可以看看它的姊妹项目[绿豆 TTS](https://github.com/di404/lvdou-tts)，模型大小 89 KB。
+
 ## 语音模型
 
 | 文件 | 大小 | 特点 |
