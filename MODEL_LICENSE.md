@@ -12,6 +12,6 @@ The voice models are trained on DataBaker's BZNSYP (CSMSC) corpus, which is prov
 
 ## 拼音模型 / G2P model
 
-汉字转拼音模型（`.zg2u`）不受上述源码 MIT 许可证覆盖；其数据来源和授权条件需单独确认。本说明不授予该模型额外的再分发或商用权利。
+汉字转拼音模型（`.zg2u`）同样使用了标贝 BZNSYP 的文本与拼音标注，并结合 [pypinyin](https://github.com/mozillazg/python-pinyin) 词典构建。与语音模型适用相同的非商业使用、修改及再分发条件，并保留相关第三方许可和来源声明。
 
-The G2P model (`.zg2u`) is excluded from the source-code MIT license. Its data provenance and licensing must be confirmed separately. This notice does not grant additional redistribution or commercial-use rights for that model.
+The G2P model (`.zg2u`) is built using BZNSYP text and pronunciation annotations together with the pypinyin dictionary. It follows the same non-commercial use, modification and redistribution conditions as the voice models, subject to applicable third-party rights and attribution requirements.
