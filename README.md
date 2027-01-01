@@ -50,3 +50,7 @@ make native
 ## 致谢
 
 架构参考了 [awa-tts](https://github.com/sizumita/awa-tts)，语音模型使用标贝 BZNSYP 语料训练。
+
+## 许可证
+
+源码及相关文档采用 [MIT 许可证](LICENSE)。语音模型、拼音模型及其网页副本不属于 MIT 授权范围，详见 [模型授权说明](MODEL_LICENSE.md)。语音模型基于标贝 BZNSYP 语料训练，暂限非商业用途。
