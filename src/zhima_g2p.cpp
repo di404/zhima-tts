@@ -351,7 +351,9 @@ static bool run_standalone_model(const G2PModel& M, const char* text, Vec<char>&
     for (int i = 0; i < s.n; ) {
         uint32_t c = s[i];
         // Punctuation
-        if (c==0x3001||c==0xFF0C||c==','||c==0x3002||c=='.'||c==0xFF1B||c==';'||c==0xFF1A||c==':') {
+        if (c==0x3001||c==0xFF0C||c==','||c==0x3002||c=='.'||c==0xFF1B||c==';'||c==0xFF1A||c==':'
+            ||c==0xFF08||c==0xFF09||c=='('||c==')'||c==0x3010||c==0x3011||c=='['||c==']'
+            ||c==0x2014||c==0x2026) {
             if (syls.n > 0 && syls[syls.n - 1].sep == 0) syls[syls.n - 1].sep = 1;
             i++; continue;
         }
