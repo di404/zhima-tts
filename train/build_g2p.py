@@ -376,8 +376,8 @@ class ZG2UModel:
         n = len(text)
         while i < n:
             c = text[i]
-            if c in "，,、。.;；：:":
-                if out:
+            if c in "，,、。.;；：:（）()【】[]—…":
+                if out and not out[-1][2]:
                     out[-1] = (out[-1][0], out[-1][1], "_")
                 i += 1
                 continue

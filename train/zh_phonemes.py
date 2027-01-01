@@ -663,7 +663,7 @@ def pinyin_text_to_ids_tones(text: str) -> Tuple[List[int], List[int]]:
         fin_punct = ID_EX
 
     # Normalize punctuation separators
-    s = re.sub(r"[，,、。.;；：:]+", " _ ", s)
+    s = re.sub(r"[，,、。.;；：:（）()【】\[\]—…]+", " _ ", s)
     s = re.sub(r"[？?！!]+", " ", s)
     toks = s.split()
     for tok in toks:
